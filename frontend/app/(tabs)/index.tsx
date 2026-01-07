@@ -42,6 +42,8 @@ const ICON_MAP: Record<string, keyof typeof Feather.glyphMap> = {
 export default function HomeScreen() {
   const router = useRouter();
   const { userId, subjects, setSubjects, userStats, setUserStats } = useAppStore();
+  const { isPremium, daysRemaining, isTrialExpired, isPaymentPending } = useSubscription();
+  const { showPaywall, setShowPaywall, checkAccess } = usePaywall();
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
 
