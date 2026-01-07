@@ -322,7 +322,10 @@ metadata:
   run_ui: false
 
 test_plan:
-  current_focus: []
+  current_focus:
+    - "GET /api/subscription/status/{user_id} - Get subscription status"
+    - "POST /api/subscription/upload-receipt - Upload payment receipt"
+    - "GET /api/subscription/receipt-status/{user_id} - Get receipt status"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -334,3 +337,5 @@ agent_communication:
       message: "BACKEND TESTING COMPLETE. Results: 11/12 endpoints working correctly. CRITICAL ISSUE: POST /api/mock-test/submit has API design flaw - cannot accept large dictionaries as query parameters. All other core functionality (subjects, questions, flashcards/SRS, quiz, stats) working perfectly. SM-2 algorithm verified. Mock test returns 38 questions (limited by sample data). See detailed test results in status_history."
     - agent: "testing"
       message: "COMPREHENSIVE RE-TESTING COMPLETE with test user user_1767774240579 and session test_session_1767774240579. ALL 12/12 ENDPOINTS NOW WORKING PERFECTLY. ✅ Auth APIs working (check & me). ✅ 9 subjects returned with all fields. ✅ 76 total questions across subjects (50 returned due to limit). ✅ Flashcards/SRS with SM-2 algorithm verified. ✅ Mock test submit issue RESOLVED - now accepts request body correctly. ✅ Quiz flow with instant feedback working. ✅ Stats/analytics with subject progress calculation working. ✅ Database integration confirmed - user stats, progress tracking, and data persistence all working correctly. Mock test avg score: 9, Quiz accuracy: 10%. NO CRITICAL ISSUES REMAINING."
+    - agent: "main"
+      message: "FREEMIUM/SUBSCRIPTION FEATURE IMPLEMENTED: Added subscription status endpoints, payment receipt upload, SubscriptionContext for frontend state management, PaywallModal component, trial banner on home screen, subscription status card on profile page, and full payment screen with eSewa QR code. Trial period set to 3 days. Please test the new subscription-related endpoints."
