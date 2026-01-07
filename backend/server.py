@@ -530,6 +530,190 @@ async def logout(request: Request, response: Response, session_token: Optional[s
     response.delete_cookie(key="session_token", path="/")
     return {"success": True}
 
+# ==================== SUBSCRIPTION ENDPOINTS ====================
+
+@api_router.get("/subscription/status/{user_id}")
+async def get_subscription_status_endpoint(user_id: str):
+    """Get subscription status for a user"""
+    user_doc = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    if not user_doc:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    status = get_subscription_status(user_doc)
+    return status
+
+@api_router.get("/subscription/payment-info")
+async def get_payment_info():
+    """Get payment information including QR code"""
+    # This returns the payment details - you can update the QR code image
+    return {
+        "price": PREMIUM_PRICE,
+        "currency": "NPR",
+        "payment_methods": ["eSewa", "Khalti", "Bank Transfer"],
+        "instructions": [
+            f"1. Pay Rs. {PREMIUM_PRICE} using any of the payment methods",
+            "2. Take a screenshot of the payment receipt",
+            "3. Upload the receipt with your Gmail ID as remarks",
+            "4. Wait for verification (usually within 24 hours)"
+        ],
+        "qr_code": None,  # Will be set via admin or manually
+        "bank_details": {
+            "bank_name": "Nepal Bank Limited",
+            "account_name": "LokSewa Flashcards",
+            "account_number": "0123456789",
+            "remarks": "Use your Gmail ID as remarks"
+        },
+        "esewa_id": "9800000000",
+        "khalti_id": "9800000000"
+    }
+
+class ReceiptUploadRequest(BaseModel):
+    receipt_image: str  # Base64 encoded image
+    remarks: str  # Should contain Gmail ID
+
+@api_router.post("/subscription/upload-receipt")
+async def upload_payment_receipt(
+    request: Request,
+    receipt_data: ReceiptUploadRequest,
+    session_token: Optional[str] = Cookie(None)
+):
+    """Upload payment receipt for verification"""
+    user = await get_current_user(request, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    # Check if user already has pending receipt
+    existing_receipt = await db.payment_receipts.find_one({
+        "user_id": user.user_id,
+        "status": "pending"
+    })
+    
+    if existing_receipt:
+        raise HTTPException(status_code=400, detail="You already have a pending payment receipt")
+    
+    # Create payment receipt
+    receipt = {
+        "id": str(uuid.uuid4()),
+        "user_id": user.user_id,
+        "email": user.email,
+        "receipt_image": receipt_data.receipt_image,
+        "remarks": receipt_data.remarks,
+        "status": "pending",
+        "submitted_at": datetime.now(timezone.utc),
+        "reviewed_at": None,
+        "reviewed_by": None
+    }
+    
+    await db.payment_receipts.insert_one(receipt)
+    
+    # Update user status to payment pending
+    await db.users.update_one(
+        {"user_id": user.user_id},
+        {"$set": {"subscription_status": SubscriptionStatus.PAYMENT_PENDING}}
+    )
+    
+    return {
+        "success": True,
+        "message": "Receipt uploaded successfully. Please wait for verification.",
+        "receipt_id": receipt["id"]
+    }
+
+@api_router.get("/subscription/receipt-status/{user_id}")
+async def get_receipt_status(user_id: str):
+    """Get status of user's payment receipt"""
+    receipt = await db.payment_receipts.find_one(
+        {"user_id": user_id},
+        {"_id": 0, "receipt_image": 0},
+        sort=[("submitted_at", -1)]
+    )
+    
+    if not receipt:
+        return {"has_receipt": False, "status": None}
+    
+    return {
+        "has_receipt": True,
+        "receipt_id": receipt["id"],
+        "status": receipt["status"],
+        "submitted_at": receipt["submitted_at"].isoformat() if receipt.get("submitted_at") else None,
+        "reviewed_at": receipt["reviewed_at"].isoformat() if receipt.get("reviewed_at") else None
+    }
+
+# Admin endpoints for payment verification
+ADMIN_SECRET = os.environ.get("ADMIN_SECRET", "loksewa_admin_2024")
+
+@api_router.get("/admin/pending-payments")
+async def get_pending_payments(admin_key: str):
+    """Get all pending payment receipts (Admin only)"""
+    if admin_key != ADMIN_SECRET:
+        raise HTTPException(status_code=403, detail="Invalid admin key")
+    
+    receipts = await db.payment_receipts.find(
+        {"status": "pending"},
+        {"_id": 0}
+    ).to_list(100)
+    
+    return receipts
+
+@api_router.post("/admin/approve-payment/{receipt_id}")
+async def approve_payment(receipt_id: str, admin_key: str):
+    """Approve a payment receipt (Admin only)"""
+    if admin_key != ADMIN_SECRET:
+        raise HTTPException(status_code=403, detail="Invalid admin key")
+    
+    receipt = await db.payment_receipts.find_one({"id": receipt_id})
+    if not receipt:
+        raise HTTPException(status_code=404, detail="Receipt not found")
+    
+    # Update receipt status
+    await db.payment_receipts.update_one(
+        {"id": receipt_id},
+        {"$set": {
+            "status": "approved",
+            "reviewed_at": datetime.now(timezone.utc),
+            "reviewed_by": "admin"
+        }}
+    )
+    
+    # Activate premium for user
+    await db.users.update_one(
+        {"user_id": receipt["user_id"]},
+        {"$set": {
+            "subscription_status": SubscriptionStatus.PREMIUM,
+            "premium_activated_at": datetime.now(timezone.utc)
+        }}
+    )
+    
+    return {"success": True, "message": f"Premium activated for {receipt['email']}"}
+
+@api_router.post("/admin/reject-payment/{receipt_id}")
+async def reject_payment(receipt_id: str, admin_key: str, reason: str = "Invalid receipt"):
+    """Reject a payment receipt (Admin only)"""
+    if admin_key != ADMIN_SECRET:
+        raise HTTPException(status_code=403, detail="Invalid admin key")
+    
+    receipt = await db.payment_receipts.find_one({"id": receipt_id})
+    if not receipt:
+        raise HTTPException(status_code=404, detail="Receipt not found")
+    
+    # Update receipt status
+    await db.payment_receipts.update_one(
+        {"id": receipt_id},
+        {"$set": {
+            "status": "rejected",
+            "reviewed_at": datetime.now(timezone.utc),
+            "reviewed_by": "admin",
+            "rejection_reason": reason
+        }}
+    )
+    
+    # Reset user status to trial expired
+    await db.users.update_one(
+        {"user_id": receipt["user_id"]},
+        {"$set": {"subscription_status": SubscriptionStatus.TRIAL_EXPIRED}}
+    )
+    
+    return {"success": True, "message": f"Payment rejected for {receipt['email']}"}
+
 # Subjects endpoints
 @api_router.get("/subjects", response_model=List[Subject])
 async def get_subjects():
