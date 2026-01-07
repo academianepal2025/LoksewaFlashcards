@@ -593,6 +593,8 @@ async def get_user_stats(user_id: str):
     if not stats:
         stats = UserStats(user_id=user_id).dict()
         await db.user_stats.insert_one(stats)
+    else:
+        stats = serialize_doc(stats)
     
     # Calculate subject progress
     subject_progress = {}
