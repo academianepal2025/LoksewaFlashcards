@@ -14,6 +14,8 @@ import { useRouter } from 'expo-router';
 import { COLORS, SIZES, SHADOWS } from '../../src/constants/theme';
 import { useAppStore } from '../../src/store/appStore';
 import { subjectApi, statsApi } from '../../src/services/api';
+import { useSubscription } from '../../src/context/SubscriptionContext';
+import { PaywallModal, usePaywall } from '../../src/components/PaywallModal';
 
 interface Subject {
   id: string;
