@@ -136,6 +136,37 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        {/* Subscription Banner */}
+        {!isPremium && (
+          <TouchableOpacity 
+            style={[
+              styles.subscriptionBanner,
+              isTrialExpired && styles.subscriptionBannerExpired,
+              isPaymentPending && styles.subscriptionBannerPending,
+            ]}
+            onPress={() => router.push('/payment')}
+          >
+            <View style={styles.bannerContent}>
+              <Feather 
+                name={isTrialExpired ? 'alert-circle' : isPaymentPending ? 'clock' : 'gift'} 
+                size={20} 
+                color={isTrialExpired ? COLORS.error : isPaymentPending ? COLORS.warning : COLORS.primary} 
+              />
+              <Text style={[
+                styles.bannerText,
+                isTrialExpired && styles.bannerTextExpired
+              ]}>
+                {isPaymentPending 
+                  ? 'Payment under review' 
+                  : isTrialExpired 
+                    ? 'Trial expired - Upgrade now!' 
+                    : `${daysRemaining} days left in free trial`}
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={20} color={COLORS.textSecondary} />
+          </TouchableOpacity>
+        )}
+
         {/* Quick Stats */}
         <View style={styles.statsRow}>
           <View style={[styles.statCard, { backgroundColor: COLORS.primary }]}>
