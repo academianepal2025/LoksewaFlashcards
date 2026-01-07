@@ -257,6 +257,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  avatarImage: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: COLORS.primaryDark,
+  },
   userInfo: {
     marginLeft: SIZES.md,
     flex: 1,
