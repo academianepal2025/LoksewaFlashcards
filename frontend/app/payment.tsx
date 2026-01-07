@@ -19,10 +19,13 @@ import { useAuth } from '../src/context/AuthContext';
 import { useSubscription } from '../src/context/SubscriptionContext';
 import { subscriptionApi } from '../src/services/api';
 
+// eSewa QR Code URL
+const ESEWA_QR_CODE = 'https://customer-assets.emergentagent.com/job_359c3fa1-fa15-422f-aa34-336ecfd1282f/artifacts/qykdpvs8_viber_image_2026-01-07_15-58-26-892.jpg';
+
 export default function PaymentScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const { subscriptionStatus, refreshSubscription, isPaymentPending } = useSubscription();
+  const { subscriptionStatus, refreshSubscription, isPaymentPending, isPremium } = useSubscription();
   
   const [receiptImage, setReceiptImage] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -32,6 +35,15 @@ export default function PaymentScreen() {
   useEffect(() => {
     checkReceiptStatus();
   }, [user?.user_id]);
+
+  // Redirect premium users back
+  useEffect(() => {
+    if (isPremium) {
+      Alert.alert('Premium Active', 'You already have premium access!', [
+        { text: 'OK', onPress: () => router.back() }
+      ]);
+    }
+  }, [isPremium]);
 
   const checkReceiptStatus = async () => {
     if (!user?.user_id) return;
@@ -200,31 +212,29 @@ export default function PaymentScreen() {
           ))}
         </View>
 
-        {/* Payment Instructions */}
+        {/* Payment Instructions with QR Code */}
         <View style={styles.instructionsCard}>
-          <Text style={styles.sectionTitle}>How to Pay</Text>
+          <Text style={styles.sectionTitle}>Pay via eSewa</Text>
           
+          {/* QR Code */}
+          <View style={styles.qrCodeContainer}>
+            <Image 
+              source={{ uri: ESEWA_QR_CODE }}
+              style={styles.qrCodeImage}
+              resizeMode="contain"
+            />
+            <Text style={styles.qrCodeLabel}>Scan with eSewa App</Text>
+          </View>
+
           <View style={styles.step}>
             <View style={styles.stepNumber}>
               <Text style={styles.stepNumberText}>1</Text>
             </View>
             <View style={styles.stepContent}>
-              <Text style={styles.stepTitle}>Make Payment</Text>
+              <Text style={styles.stepTitle}>Scan & Pay</Text>
               <Text style={styles.stepText}>
-                Pay Rs. {subscriptionStatus?.premium_price || 500} via eSewa, Khalti, or Bank Transfer
+                Scan the QR code above with your eSewa app and pay Rs. {subscriptionStatus?.premium_price || 500}
               </Text>
-            </View>
-          </View>
-
-          <View style={styles.paymentMethods}>
-            <View style={styles.paymentMethod}>
-              <Text style={styles.paymentMethodTitle}>eSewa / Khalti</Text>
-              <Text style={styles.paymentMethodValue}>9800000000</Text>
-            </View>
-            <View style={styles.paymentMethod}>
-              <Text style={styles.paymentMethodTitle}>Bank Transfer</Text>
-              <Text style={styles.paymentMethodValue}>Nepal Bank Ltd</Text>
-              <Text style={styles.paymentMethodValue}>A/C: 0123456789</Text>
             </View>
           </View>
 
@@ -235,7 +245,7 @@ export default function PaymentScreen() {
             <View style={styles.stepContent}>
               <Text style={styles.stepTitle}>Important: Add Remarks</Text>
               <Text style={styles.stepText}>
-                Use your Gmail ID as remarks:{'\n'}
+                Add your email in the remarks/note section:{'\n'}
                 <Text style={styles.emailHighlight}>{user?.email || 'your.email@gmail.com'}</Text>
               </Text>
             </View>
@@ -248,7 +258,7 @@ export default function PaymentScreen() {
             <View style={styles.stepContent}>
               <Text style={styles.stepTitle}>Upload Receipt</Text>
               <Text style={styles.stepText}>
-                Take a screenshot of your payment and upload below
+                Take a screenshot of your payment confirmation and upload below
               </Text>
             </View>
           </View>
@@ -396,6 +406,24 @@ const styles = StyleSheet.create({
     borderRadius: SIZES.radius,
     ...SHADOWS.small,
   },
+  qrCodeContainer: {
+    alignItems: 'center',
+    marginBottom: SIZES.lg,
+    padding: SIZES.md,
+    backgroundColor: COLORS.background,
+    borderRadius: SIZES.radius,
+  },
+  qrCodeImage: {
+    width: 200,
+    height: 200,
+    borderRadius: SIZES.radius,
+  },
+  qrCodeLabel: {
+    marginTop: SIZES.sm,
+    fontSize: SIZES.sm,
+    color: COLORS.textSecondary,
+    fontWeight: '600',
+  },
   step: {
     flexDirection: 'row',
     marginBottom: SIZES.md,
@@ -431,27 +459,6 @@ const styles = StyleSheet.create({
   emailHighlight: {
     color: COLORS.primary,
     fontWeight: '600',
-  },
-  paymentMethods: {
-    flexDirection: 'row',
-    marginBottom: SIZES.lg,
-    gap: SIZES.md,
-  },
-  paymentMethod: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-    padding: SIZES.md,
-    borderRadius: SIZES.radius,
-  },
-  paymentMethodTitle: {
-    fontSize: SIZES.sm,
-    fontWeight: '600',
-    color: COLORS.text,
-    marginBottom: 4,
-  },
-  paymentMethodValue: {
-    fontSize: SIZES.sm,
-    color: COLORS.primary,
   },
   uploadCard: {
     backgroundColor: COLORS.white,
