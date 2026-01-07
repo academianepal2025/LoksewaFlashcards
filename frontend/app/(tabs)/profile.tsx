@@ -99,12 +99,16 @@ export default function ProfileScreen() {
 
         {/* User Card */}
         <View style={styles.userCard}>
-          <View style={styles.avatarContainer}>
-            <Feather name="user" size={40} color={COLORS.white} />
-          </View>
+          {user?.picture ? (
+            <Image source={{ uri: user.picture }} style={styles.avatarImage} />
+          ) : (
+            <View style={styles.avatarContainer}>
+              <Feather name="user" size={40} color={COLORS.white} />
+            </View>
+          )}
           <View style={styles.userInfo}>
-            <Text style={styles.userName}>LokSewa Aspirant</Text>
-            <Text style={styles.userSubtext}>ID: {userId?.slice(0, 12)}...</Text>
+            <Text style={styles.userName}>{user?.name || 'LokSewa Aspirant'}</Text>
+            <Text style={styles.userSubtext}>{user?.email || `ID: ${userId?.slice(0, 12)}...`}</Text>
           </View>
         </View>
 
