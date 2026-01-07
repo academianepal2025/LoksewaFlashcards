@@ -40,6 +40,46 @@ class LokSewaAPITester:
         status = "✅ PASS" if success else "❌ FAIL"
         print(f"{status} {test_name}: {details}")
         
+    def test_auth_api(self):
+        """Test authentication API endpoints"""
+        print("\n=== Testing Authentication API ===")
+        
+        try:
+            # Test auth check
+            response = self.session.get(f"{self.base_url}/auth/check")
+            
+            if response.status_code == 200:
+                auth_data = response.json()
+                
+                if auth_data.get("authenticated") == True:
+                    self.log_test("GET /api/auth/check", True, 
+                                f"Authentication check passed: {auth_data.get('authenticated')}")
+                else:
+                    self.log_test("GET /api/auth/check", False, 
+                                f"Not authenticated: {auth_data}")
+            else:
+                self.log_test("GET /api/auth/check", False, 
+                            f"HTTP {response.status_code}: {response.text}")
+            
+            # Test get me endpoint
+            response = self.session.get(f"{self.base_url}/auth/me")
+            
+            if response.status_code == 200:
+                user_data = response.json()
+                
+                if "user_id" in user_data or "email" in user_data:
+                    self.log_test("GET /api/auth/me", True, 
+                                f"User data retrieved with fields: {list(user_data.keys())}")
+                else:
+                    self.log_test("GET /api/auth/me", False, 
+                                f"Invalid user data structure: {user_data}")
+            else:
+                self.log_test("GET /api/auth/me", False, 
+                            f"HTTP {response.status_code}: {response.text}")
+                
+        except Exception as e:
+            self.log_test("Authentication API", False, f"Exception: {str(e)}")
+
     def test_subjects_api(self):
         """Test GET /api/subjects endpoint"""
         print("\n=== Testing Subjects API ===")
