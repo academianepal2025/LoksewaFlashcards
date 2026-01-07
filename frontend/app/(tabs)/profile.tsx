@@ -422,4 +422,68 @@ const styles = StyleSheet.create({
     marginTop: 4,
     textAlign: 'center',
   },
+  // Subscription card styles
+  subscriptionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.white,
+    marginHorizontal: SIZES.lg,
+    marginTop: SIZES.md,
+    padding: SIZES.md,
+    borderRadius: SIZES.radius,
+    borderWidth: 2,
+    borderColor: COLORS.primary + '30',
+    ...SHADOWS.small,
+  },
+  subscriptionCardPremium: {
+    borderColor: COLORS.success + '40',
+    backgroundColor: COLORS.success + '08',
+  },
+  subscriptionCardPending: {
+    borderColor: COLORS.warning + '40',
+    backgroundColor: COLORS.warning + '08',
+  },
+  subscriptionCardExpired: {
+    borderColor: COLORS.error + '40',
+    backgroundColor: COLORS.error + '08',
+  },
+  subscriptionIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: COLORS.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  subscriptionInfo: {
+    flex: 1,
+    marginLeft: SIZES.md,
+  },
+  subscriptionTitle: {
+    fontSize: SIZES.md,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  subscriptionSubtext: {
+    fontSize: SIZES.sm,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  subscriptionBadge: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: SIZES.md,
+    paddingVertical: SIZES.xs,
+    borderRadius: SIZES.radius,
+  },
+  subscriptionBadgeExpired: {
+    backgroundColor: COLORS.error,
+  },
+  subscriptionBadgeText: {
+    fontSize: SIZES.sm,
+    fontWeight: '600',
+    color: COLORS.white,
+  },
+  subscriptionBadgeTextExpired: {
+    color: COLORS.white,
+  },
 });
