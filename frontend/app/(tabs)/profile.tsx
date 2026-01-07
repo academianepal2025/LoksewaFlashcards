@@ -179,6 +179,24 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Account</Text>
+          <View style={styles.menuCard}>
+            <MenuItem
+              icon="cloud"
+              title="Cloud Sync"
+              subtitle="Your data syncs across devices"
+            />
+            <MenuItem
+              icon="log-out"
+              title="Logout"
+              subtitle="Sign out of your account"
+              onPress={handleLogout}
+              destructive
+            />
+          </View>
+        </View>
+
+        <View style={styles.section}>
           <Text style={styles.sectionTitle}>Data</Text>
           <View style={styles.menuCard}>
             <MenuItem
