@@ -82,4 +82,12 @@ export const statsApi = {
   getDetailed: (userId: string) => api.get(`/stats/${userId}/detailed`),
 };
 
+export const subscriptionApi = {
+  getStatus: (userId: string) => api.get(`/subscription/status/${userId}`),
+  getPaymentInfo: () => api.get('/subscription/payment-info'),
+  uploadReceipt: (receiptImage: string, remarks: string) => 
+    api.post('/subscription/upload-receipt', { receipt_image: receiptImage, remarks }),
+  getReceiptStatus: (userId: string) => api.get(`/subscription/receipt-status/${userId}`),
+};
+
 export default api;
