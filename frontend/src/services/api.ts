@@ -1,0 +1,52 @@
+import axios from 'axios';
+
+const API_BASE = process.env.EXPO_PUBLIC_BACKEND_URL || '';
+
+const api = axios.create({
+  baseURL: `${API_BASE}/api`,
+  timeout: 30000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+export const subjectApi = {
+  getAll: () => api.get('/subjects'),
+  getById: (id: string) => api.get(`/subjects/${id}`),
+};
+
+export const questionApi = {
+  getAll: (subjectId?: string) => api.get('/questions', { params: { subject_id: subjectId } }),
+  getById: (id: string) => api.get(`/questions/${id}`),
+  init: () => api.post('/init-questions'),
+};
+
+export const flashcardApi = {
+  getDue: (userId: string, subjectId?: string, limit: number = 20) => 
+    api.get(`/flashcards/due/${userId}`, { params: { subject_id: subjectId, limit } }),
+  review: (userId: string, questionId: string, quality: number) => 
+    api.post('/flashcards/review', { user_id: userId, question_id: questionId, quality }),
+};
+
+export const mockTestApi = {
+  start: (userId: string, testNumber: number) => 
+    api.post('/mock-test/start', null, { params: { user_id: userId, test_number: testNumber } }),
+  submit: (testId: string, answers: Record<string, number>, timeTaken: number) => 
+    api.post('/mock-test/submit', { answers, time_taken: timeTaken }, { params: { test_id: testId } }),
+  getHistory: (userId: string) => api.get(`/mock-test/history/${userId}`),
+};
+
+export const quizApi = {
+  start: (userId: string, quizNumber: number) => 
+    api.post('/quiz/start', null, { params: { user_id: userId, quiz_number: quizNumber } }),
+  answer: (quizId: string, questionId: string, answer: number) => 
+    api.post('/quiz/answer', null, { params: { quiz_id: quizId, question_id: questionId, answer } }),
+  complete: (quizId: string) => api.post('/quiz/complete', null, { params: { quiz_id: quizId } }),
+};
+
+export const statsApi = {
+  get: (userId: string) => api.get(`/stats/${userId}`),
+  getDetailed: (userId: string) => api.get(`/stats/${userId}/detailed`),
+};
+
+export default api;
