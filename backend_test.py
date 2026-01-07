@@ -474,6 +474,7 @@ class LokSewaAPITester:
             print("⚠️  Could not initialize questions")
         
         # Run all tests
+        self.test_auth_api()
         self.test_subjects_api()
         self.test_questions_api()
         self.test_flashcards_api()
