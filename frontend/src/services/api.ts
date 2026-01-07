@@ -2,13 +2,27 @@ import axios from 'axios';
 
 const API_BASE = process.env.EXPO_PUBLIC_BACKEND_URL || '';
 
+console.log('API_BASE:', API_BASE);
+
 const api = axios.create({
   baseURL: `${API_BASE}/api`,
-  timeout: 30000,
+  timeout: 60000,  // Increased timeout
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+// Add response interceptor for debugging
+api.interceptors.response.use(
+  (response) => {
+    console.log('API Response:', response.config.url, response.status);
+    return response;
+  },
+  (error) => {
+    console.error('API Error:', error.config?.url, error.message);
+    return Promise.reject(error);
+  }
+);
 
 export const subjectApi = {
   getAll: () => api.get('/subjects'),
