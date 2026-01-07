@@ -328,6 +328,116 @@ SAMPLE_QUESTIONS = [
 async def root():
     return {"message": "LokSewa Flashcards API", "version": "1.0"}
 
+# ==================== AUTH ENDPOINTS ====================
+
+class SessionRequest(BaseModel):
+    session_id: str
+
+@api_router.post("/auth/session")
+async def exchange_session(request: SessionRequest, response: Response):
+    """Exchange session_id for session_token after Google OAuth"""
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.get(
+                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+                headers={"X-Session-ID": request.session_id},
+                timeout=30.0
+            )
+            
+            if resp.status_code != 200:
+                raise HTTPException(status_code=401, detail="Invalid session")
+            
+            user_data = resp.json()
+            session_data = SessionDataResponse(**user_data)
+            
+            # Generate user_id
+            user_id = f"user_{uuid.uuid4().hex[:12]}"
+            
+            # Check if user exists by email
+            existing_user = await db.users.find_one({"email": session_data.email}, {"_id": 0})
+            
+            if existing_user:
+                user_id = existing_user["user_id"]
+            else:
+                # Create new user
+                new_user = {
+                    "user_id": user_id,
+                    "email": session_data.email,
+                    "name": session_data.name,
+                    "picture": session_data.picture,
+                    "created_at": datetime.now(timezone.utc)
+                }
+                await db.users.insert_one(new_user)
+                
+                # Initialize user stats
+                user_stats = UserStats(user_id=user_id).dict()
+                await db.user_stats.insert_one(user_stats.copy())
+            
+            # Create session
+            expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+            session = {
+                "user_id": user_id,
+                "session_token": session_data.session_token,
+                "expires_at": expires_at,
+                "created_at": datetime.now(timezone.utc)
+            }
+            
+            # Delete old sessions for this user
+            await db.user_sessions.delete_many({"user_id": user_id})
+            await db.user_sessions.insert_one(session)
+            
+            # Set cookie
+            response.set_cookie(
+                key="session_token",
+                value=session_data.session_token,
+                httponly=True,
+                secure=True,
+                samesite="none",
+                max_age=7 * 24 * 60 * 60,
+                path="/"
+            )
+            
+            # Get user data to return
+            user_doc = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+            
+            return {
+                "user": user_doc,
+                "session_token": session_data.session_token
+            }
+            
+    except httpx.RequestError as e:
+        logger.error(f"Auth request failed: {e}")
+        raise HTTPException(status_code=500, detail="Authentication service unavailable")
+
+@api_router.get("/auth/me")
+async def get_me(request: Request, session_token: Optional[str] = Cookie(None)):
+    """Get current authenticated user"""
+    user = await get_current_user(request, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return user.dict()
+
+@api_router.get("/auth/check")
+async def check_auth(request: Request, session_token: Optional[str] = Cookie(None)):
+    """Check if user is authenticated"""
+    user = await get_current_user(request, session_token)
+    return {"authenticated": user is not None, "user": user.dict() if user else None}
+
+@api_router.post("/auth/logout")
+async def logout(request: Request, response: Response, session_token: Optional[str] = Cookie(None)):
+    """Logout user and clear session"""
+    token = session_token
+    if not token:
+        auth_header = request.headers.get("Authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+    
+    if token:
+        await db.user_sessions.delete_many({"session_token": token})
+    
+    response.delete_cookie(key="session_token", path="/")
+    return {"success": True}
+
 # Subjects endpoints
 @api_router.get("/subjects", response_model=List[Subject])
 async def get_subjects():
