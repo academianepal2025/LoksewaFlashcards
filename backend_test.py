@@ -1,0 +1,465 @@
+#!/usr/bin/env python3
+"""
+LokSewa Flashcards API Backend Testing Script
+Tests all API endpoints for the LokSewa exam preparation app
+"""
+
+import requests
+import json
+import time
+import random
+from datetime import datetime
+from typing import Dict, List, Any
+
+# Base URL from frontend environment
+BASE_URL = "https://loksewamaster.preview.emergentagent.com/api"
+
+class LokSewaAPITester:
+    def __init__(self):
+        self.base_url = BASE_URL
+        self.test_user_id = "test_user_12345"
+        self.session = requests.Session()
+        self.test_results = []
+        
+    def log_test(self, test_name: str, success: bool, details: str = "", response_data: Any = None):
+        """Log test results"""
+        result = {
+            "test": test_name,
+            "success": success,
+            "details": details,
+            "timestamp": datetime.now().isoformat(),
+            "response_data": response_data
+        }
+        self.test_results.append(result)
+        status = "✅ PASS" if success else "❌ FAIL"
+        print(f"{status} {test_name}: {details}")
+        
+    def test_subjects_api(self):
+        """Test GET /api/subjects endpoint"""
+        print("\n=== Testing Subjects API ===")
+        
+        try:
+            response = self.session.get(f"{self.base_url}/subjects")
+            
+            if response.status_code == 200:
+                subjects = response.json()
+                
+                # Check if we have 9 subjects
+                if len(subjects) == 9:
+                    self.log_test("GET /api/subjects - Count", True, f"Found {len(subjects)} subjects")
+                else:
+                    self.log_test("GET /api/subjects - Count", False, f"Expected 9 subjects, got {len(subjects)}")
+                
+                # Check required fields
+                required_fields = ["id", "name", "nepali_name", "marks", "subtopics", "icon", "color"]
+                if subjects:
+                    first_subject = subjects[0]
+                    missing_fields = [field for field in required_fields if field not in first_subject]
+                    
+                    if not missing_fields:
+                        self.log_test("GET /api/subjects - Fields", True, "All required fields present")
+                    else:
+                        self.log_test("GET /api/subjects - Fields", False, f"Missing fields: {missing_fields}")
+                
+                # Verify specific subjects exist
+                subject_ids = [s.get("id") for s in subjects]
+                expected_ids = ["geo-env", "history-culture", "economics", "governance", "international", 
+                              "science-tech", "office-mgmt", "mathematics", "public-enterprise"]
+                
+                missing_subjects = [sid for sid in expected_ids if sid not in subject_ids]
+                if not missing_subjects:
+                    self.log_test("GET /api/subjects - IDs", True, "All expected subject IDs found")
+                else:
+                    self.log_test("GET /api/subjects - IDs", False, f"Missing subjects: {missing_subjects}")
+                    
+            else:
+                self.log_test("GET /api/subjects", False, f"HTTP {response.status_code}: {response.text}")
+                
+        except Exception as e:
+            self.log_test("GET /api/subjects", False, f"Exception: {str(e)}")
+    
+    def test_questions_api(self):
+        """Test GET /api/questions endpoint"""
+        print("\n=== Testing Questions API ===")
+        
+        try:
+            # Test general questions endpoint
+            response = self.session.get(f"{self.base_url}/questions")
+            
+            if response.status_code == 200:
+                questions = response.json()
+                
+                if len(questions) > 0:
+                    self.log_test("GET /api/questions", True, f"Retrieved {len(questions)} questions")
+                    
+                    # Check question structure
+                    first_q = questions[0]
+                    required_fields = ["id", "subject_id", "question_text", "options", "correct_answer", "explanation"]
+                    missing_fields = [field for field in required_fields if field not in first_q]
+                    
+                    if not missing_fields:
+                        self.log_test("GET /api/questions - Structure", True, "Question structure valid")
+                    else:
+                        self.log_test("GET /api/questions - Structure", False, f"Missing fields: {missing_fields}")
+                else:
+                    self.log_test("GET /api/questions", False, "No questions returned")
+            else:
+                self.log_test("GET /api/questions", False, f"HTTP {response.status_code}: {response.text}")
+            
+            # Test subject filtering
+            response = self.session.get(f"{self.base_url}/questions?subject_id=geo-env")
+            
+            if response.status_code == 200:
+                filtered_questions = response.json()
+                
+                if filtered_questions:
+                    # Check if all questions are from geo-env subject
+                    all_geo_env = all(q.get("subject_id") == "geo-env" for q in filtered_questions)
+                    
+                    if all_geo_env:
+                        self.log_test("GET /api/questions?subject_id=geo-env", True, 
+                                    f"Retrieved {len(filtered_questions)} geo-env questions")
+                    else:
+                        self.log_test("GET /api/questions?subject_id=geo-env", False, 
+                                    "Some questions not from geo-env subject")
+                else:
+                    self.log_test("GET /api/questions?subject_id=geo-env", False, "No geo-env questions found")
+            else:
+                self.log_test("GET /api/questions?subject_id=geo-env", False, 
+                            f"HTTP {response.status_code}: {response.text}")
+                
+        except Exception as e:
+            self.log_test("GET /api/questions", False, f"Exception: {str(e)}")
+    
+    def test_flashcards_api(self):
+        """Test flashcards/SRS API endpoints"""
+        print("\n=== Testing Flashcards/SRS API ===")
+        
+        try:
+            # Test getting due flashcards
+            response = self.session.get(f"{self.base_url}/flashcards/due/{self.test_user_id}")
+            
+            if response.status_code == 200:
+                due_cards = response.json()
+                self.log_test("GET /api/flashcards/due/{user_id}", True, 
+                            f"Retrieved {len(due_cards)} due flashcards")
+                
+                # Test flashcard review if we have cards
+                if due_cards:
+                    first_card = due_cards[0]
+                    question_id = first_card.get("question_id")
+                    
+                    if question_id:
+                        # Test review with different quality ratings
+                        for quality in [1, 2, 3, 4, 5]:
+                            review_data = {
+                                "user_id": self.test_user_id,
+                                "question_id": question_id,
+                                "quality": quality
+                            }
+                            
+                            review_response = self.session.post(
+                                f"{self.base_url}/flashcards/review",
+                                json=review_data
+                            )
+                            
+                            if review_response.status_code == 200:
+                                review_result = review_response.json()
+                                
+                                # Check if response has required fields
+                                if "success" in review_result and "next_review" in review_result:
+                                    self.log_test(f"POST /api/flashcards/review (quality={quality})", True, 
+                                                f"Review processed successfully")
+                                    
+                                    # Verify SM-2 algorithm behavior
+                                    if quality < 3:
+                                        # Failed review should reset interval
+                                        if review_result.get("interval") == 1:
+                                            self.log_test(f"SM-2 Algorithm (quality={quality})", True, 
+                                                        "Interval correctly reset to 1 for failed review")
+                                        else:
+                                            self.log_test(f"SM-2 Algorithm (quality={quality})", False, 
+                                                        f"Expected interval 1 for failed review, got {review_result.get('interval')}")
+                                    else:
+                                        # Successful review should increase interval
+                                        interval = review_result.get("interval", 0)
+                                        if interval >= 1:
+                                            self.log_test(f"SM-2 Algorithm (quality={quality})", True, 
+                                                        f"Interval set to {interval} for successful review")
+                                        else:
+                                            self.log_test(f"SM-2 Algorithm (quality={quality})", False, 
+                                                        f"Invalid interval {interval} for successful review")
+                                else:
+                                    self.log_test(f"POST /api/flashcards/review (quality={quality})", False, 
+                                                "Missing required response fields")
+                            else:
+                                self.log_test(f"POST /api/flashcards/review (quality={quality})", False, 
+                                            f"HTTP {review_response.status_code}: {review_response.text}")
+                            
+                            # Small delay between requests
+                            time.sleep(0.1)
+                    else:
+                        self.log_test("POST /api/flashcards/review", False, "No question_id in flashcard")
+                else:
+                    self.log_test("POST /api/flashcards/review", False, "No due flashcards to test review")
+            else:
+                self.log_test("GET /api/flashcards/due/{user_id}", False, 
+                            f"HTTP {response.status_code}: {response.text}")
+                
+        except Exception as e:
+            self.log_test("Flashcards API", False, f"Exception: {str(e)}")
+    
+    def test_mock_test_api(self):
+        """Test mock test API endpoints"""
+        print("\n=== Testing Mock Test API ===")
+        
+        try:
+            # Start a mock test
+            response = self.session.post(
+                f"{self.base_url}/mock-test/start?user_id={self.test_user_id}&test_number=1"
+            )
+            
+            if response.status_code == 200:
+                test_data = response.json()
+                test_id = test_data.get("test_id")
+                questions = test_data.get("questions", [])
+                
+                if test_id and len(questions) == 50:
+                    self.log_test("POST /api/mock-test/start", True, 
+                                f"Mock test started with {len(questions)} questions")
+                    
+                    # Prepare random answers
+                    answers = {}
+                    for q in questions:
+                        answers[q["id"]] = random.randint(0, len(q["options"]) - 1)
+                    
+                    # Submit the test
+                    submit_data = {
+                        "answers": answers,
+                        "time_taken": 600  # 10 minutes
+                    }
+                    
+                    submit_response = self.session.post(
+                        f"{self.base_url}/mock-test/submit?test_id={test_id}",
+                        json=submit_data
+                    )
+                    
+                    if submit_response.status_code == 200:
+                        submit_result = submit_response.json()
+                        
+                        if "score" in submit_result and "results" in submit_result:
+                            score = submit_result["score"]
+                            self.log_test("POST /api/mock-test/submit", True, 
+                                        f"Test submitted successfully, score: {score}/100")
+                        else:
+                            self.log_test("POST /api/mock-test/submit", False, 
+                                        "Missing score or results in response")
+                    else:
+                        self.log_test("POST /api/mock-test/submit", False, 
+                                    f"HTTP {submit_response.status_code}: {submit_response.text}")
+                        
+                else:
+                    self.log_test("POST /api/mock-test/start", False, 
+                                f"Expected 50 questions, got {len(questions)}")
+            else:
+                self.log_test("POST /api/mock-test/start", False, 
+                            f"HTTP {response.status_code}: {response.text}")
+            
+            # Test mock test history
+            history_response = self.session.get(f"{self.base_url}/mock-test/history/{self.test_user_id}")
+            
+            if history_response.status_code == 200:
+                history = history_response.json()
+                self.log_test("GET /api/mock-test/history/{user_id}", True, 
+                            f"Retrieved {len(history)} completed tests")
+            else:
+                self.log_test("GET /api/mock-test/history/{user_id}", False, 
+                            f"HTTP {history_response.status_code}: {history_response.text}")
+                
+        except Exception as e:
+            self.log_test("Mock Test API", False, f"Exception: {str(e)}")
+    
+    def test_quiz_api(self):
+        """Test quiz API endpoints"""
+        print("\n=== Testing Quiz API ===")
+        
+        try:
+            # Start a quiz
+            response = self.session.post(
+                f"{self.base_url}/quiz/start?user_id={self.test_user_id}&quiz_number=1"
+            )
+            
+            if response.status_code == 200:
+                quiz_data = response.json()
+                quiz_id = quiz_data.get("quiz_id")
+                questions = quiz_data.get("questions", [])
+                
+                if quiz_id and len(questions) == 20:
+                    self.log_test("POST /api/quiz/start", True, 
+                                f"Quiz started with {len(questions)} questions")
+                    
+                    # Answer a few questions
+                    for i, q in enumerate(questions[:3]):  # Test first 3 questions
+                        answer = random.randint(0, len(q["options"]) - 1)
+                        
+                        answer_response = self.session.post(
+                            f"{self.base_url}/quiz/answer?quiz_id={quiz_id}&question_id={q['id']}&answer={answer}"
+                        )
+                        
+                        if answer_response.status_code == 200:
+                            answer_result = answer_response.json()
+                            
+                            if "is_correct" in answer_result and "explanation" in answer_result:
+                                self.log_test(f"POST /api/quiz/answer (Q{i+1})", True, 
+                                            f"Answer processed, correct: {answer_result['is_correct']}")
+                            else:
+                                self.log_test(f"POST /api/quiz/answer (Q{i+1})", False, 
+                                            "Missing feedback fields in response")
+                        else:
+                            self.log_test(f"POST /api/quiz/answer (Q{i+1})", False, 
+                                        f"HTTP {answer_response.status_code}: {answer_response.text}")
+                    
+                    # Complete the quiz
+                    complete_response = self.session.post(
+                        f"{self.base_url}/quiz/complete?quiz_id={quiz_id}"
+                    )
+                    
+                    if complete_response.status_code == 200:
+                        complete_result = complete_response.json()
+                        
+                        if complete_result.get("success"):
+                            self.log_test("POST /api/quiz/complete", True, 
+                                        f"Quiz completed successfully")
+                        else:
+                            self.log_test("POST /api/quiz/complete", False, 
+                                        "Quiz completion not successful")
+                    else:
+                        self.log_test("POST /api/quiz/complete", False, 
+                                    f"HTTP {complete_response.status_code}: {complete_response.text}")
+                        
+                else:
+                    self.log_test("POST /api/quiz/start", False, 
+                                f"Expected 20 questions, got {len(questions)}")
+            else:
+                self.log_test("POST /api/quiz/start", False, 
+                            f"HTTP {response.status_code}: {response.text}")
+                
+        except Exception as e:
+            self.log_test("Quiz API", False, f"Exception: {str(e)}")
+    
+    def test_stats_api(self):
+        """Test stats API endpoints"""
+        print("\n=== Testing Stats API ===")
+        
+        try:
+            # Test basic stats
+            response = self.session.get(f"{self.base_url}/stats/{self.test_user_id}")
+            
+            if response.status_code == 200:
+                stats = response.json()
+                
+                required_fields = ["user_id", "total_cards_reviewed", "current_streak", "subject_progress"]
+                missing_fields = [field for field in required_fields if field not in stats]
+                
+                if not missing_fields:
+                    self.log_test("GET /api/stats/{user_id}", True, 
+                                f"Stats retrieved with all required fields")
+                    
+                    # Check subject progress structure
+                    subject_progress = stats.get("subject_progress", {})
+                    if subject_progress:
+                        first_subject = list(subject_progress.values())[0]
+                        progress_fields = ["total", "reviewed", "mastered", "progress"]
+                        missing_progress_fields = [field for field in progress_fields if field not in first_subject]
+                        
+                        if not missing_progress_fields:
+                            self.log_test("GET /api/stats/{user_id} - Subject Progress", True, 
+                                        "Subject progress structure valid")
+                        else:
+                            self.log_test("GET /api/stats/{user_id} - Subject Progress", False, 
+                                        f"Missing progress fields: {missing_progress_fields}")
+                    else:
+                        self.log_test("GET /api/stats/{user_id} - Subject Progress", False, 
+                                    "No subject progress data")
+                else:
+                    self.log_test("GET /api/stats/{user_id}", False, 
+                                f"Missing required fields: {missing_fields}")
+            else:
+                self.log_test("GET /api/stats/{user_id}", False, 
+                            f"HTTP {response.status_code}: {response.text}")
+            
+            # Test detailed stats
+            detailed_response = self.session.get(f"{self.base_url}/stats/{self.test_user_id}/detailed")
+            
+            if detailed_response.status_code == 200:
+                detailed_stats = detailed_response.json()
+                
+                additional_fields = ["mock_test_avg_score", "quiz_accuracy"]
+                has_additional = all(field in detailed_stats for field in additional_fields)
+                
+                if has_additional:
+                    self.log_test("GET /api/stats/{user_id}/detailed", True, 
+                                "Detailed stats retrieved with additional metrics")
+                else:
+                    self.log_test("GET /api/stats/{user_id}/detailed", False, 
+                                "Missing additional metrics in detailed stats")
+            else:
+                self.log_test("GET /api/stats/{user_id}/detailed", False, 
+                            f"HTTP {detailed_response.status_code}: {detailed_response.text}")
+                
+        except Exception as e:
+            self.log_test("Stats API", False, f"Exception: {str(e)}")
+    
+    def run_all_tests(self):
+        """Run all API tests"""
+        print(f"🚀 Starting LokSewa Flashcards API Tests")
+        print(f"📍 Base URL: {self.base_url}")
+        print(f"👤 Test User ID: {self.test_user_id}")
+        print("=" * 60)
+        
+        # Initialize questions first
+        try:
+            init_response = self.session.post(f"{self.base_url}/init-questions")
+            if init_response.status_code == 200:
+                print("✅ Questions initialized")
+            else:
+                print(f"⚠️  Question initialization: {init_response.status_code}")
+        except:
+            print("⚠️  Could not initialize questions")
+        
+        # Run all tests
+        self.test_subjects_api()
+        self.test_questions_api()
+        self.test_flashcards_api()
+        self.test_mock_test_api()
+        self.test_quiz_api()
+        self.test_stats_api()
+        
+        # Summary
+        print("\n" + "=" * 60)
+        print("📊 TEST SUMMARY")
+        print("=" * 60)
+        
+        total_tests = len(self.test_results)
+        passed_tests = sum(1 for result in self.test_results if result["success"])
+        failed_tests = total_tests - passed_tests
+        
+        print(f"Total Tests: {total_tests}")
+        print(f"✅ Passed: {passed_tests}")
+        print(f"❌ Failed: {failed_tests}")
+        print(f"Success Rate: {(passed_tests/total_tests*100):.1f}%")
+        
+        if failed_tests > 0:
+            print("\n🔍 FAILED TESTS:")
+            for result in self.test_results:
+                if not result["success"]:
+                    print(f"  ❌ {result['test']}: {result['details']}")
+        
+        return passed_tests, failed_tests
+
+if __name__ == "__main__":
+    tester = LokSewaAPITester()
+    passed, failed = tester.run_all_tests()
+    
+    # Exit with error code if tests failed
+    exit(0 if failed == 0 else 1)
