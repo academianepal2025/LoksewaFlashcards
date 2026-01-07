@@ -287,8 +287,7 @@ metadata:
 
 test_plan:
   current_focus: []
-  stuck_tasks:
-    - "POST /api/mock-test/submit - Submit mock test answers"
+  stuck_tasks: []
   test_all: false
   test_priority: "high_first"
 
