@@ -246,6 +246,13 @@ export default function HomeScreen() {
 
         <View style={{ height: 20 }} />
       </ScrollView>
+
+      {/* Paywall Modal */}
+      <PaywallModal 
+        visible={showPaywall} 
+        onClose={() => setShowPaywall(false)} 
+        featureName="premium features"
+      />
     </SafeAreaView>
   );
 }
