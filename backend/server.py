@@ -285,14 +285,14 @@ async def get_questions(subject_id: Optional[str] = None, limit: int = 50):
     if subject_id:
         query["subject_id"] = subject_id
     questions = await db.questions.find(query).to_list(limit)
-    return questions
+    return serialize_doc(questions)
 
 @api_router.get("/questions/{question_id}")
 async def get_question(question_id: str):
     question = await db.questions.find_one({"id": question_id})
     if not question:
         raise HTTPException(status_code=404, detail="Question not found")
-    return question
+    return serialize_doc(question)
 
 @api_router.post("/init-questions")
 async def init_questions():
