@@ -480,12 +480,19 @@ async def start_mock_test(user_id: str, test_number: int):
     
     return {"test_id": test.id, "questions": serialize_doc(questions_data)}
 
+class MockTestSubmitRequest(BaseModel):
+    answers: Dict[str, int]
+    time_taken: int
+
 @api_router.post("/mock-test/submit")
-async def submit_mock_test(test_id: str, answers: Dict[str, int], time_taken: int):
+async def submit_mock_test(test_id: str, request: MockTestSubmitRequest):
     """Submit mock test answers"""
     test = await db.mock_tests.find_one({"id": test_id})
     if not test:
         raise HTTPException(status_code=404, detail="Test not found")
+    
+    answers = request.answers
+    time_taken = request.time_taken
     
     # Calculate score
     score = 0
