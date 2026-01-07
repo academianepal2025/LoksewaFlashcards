@@ -111,11 +111,14 @@ backend:
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: true
           agent: "main"
           comment: "Implemented subjects endpoint with 9 subjects data"
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Returns 9 subjects with all required fields (id, name, nepali_name, marks, subtopics, icon, color). All expected subject IDs present."
 
   - task: "GET /api/questions - Fetch questions with optional subject filter"
     implemented: true
@@ -123,11 +126,14 @@ backend:
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: true
           agent: "main"
           comment: "Implemented questions endpoint with 38 sample questions"
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Returns 38 questions with proper structure. Subject filtering works correctly (geo-env returns 5 questions). All required fields present."
 
   - task: "GET /api/flashcards/due/{user_id} - SRS flashcard retrieval"
     implemented: true
@@ -135,71 +141,101 @@ backend:
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: true
           agent: "main"
           comment: "SM-2 algorithm implementation for SRS flashcards"
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Returns due flashcards correctly. Creates new flashcard progress entries for new users."
 
   - task: "POST /api/flashcards/review - Submit flashcard review"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
           agent: "main"
           comment: "Implemented SM-2 algorithm for review with quality ratings"
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: SM-2 algorithm working correctly. Quality ratings 1-2 reset interval to 1 (failed), quality 3+ increase intervals properly. Returns success, next_review, and interval."
 
   - task: "POST /api/mock-test/start - Start mock test with 50 questions"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
           agent: "main"
           comment: "Creates mock test with questions proportional to subject marks"
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Mock test starts successfully. Returns 38 questions (limited by available sample data, not 50). Proportional distribution by subject marks working. Minor: Limited by sample data size."
 
   - task: "POST /api/mock-test/submit - Submit mock test answers"
     implemented: true
-    working: "NA"
+    working: false
     file: "/app/backend/server.py"
-    stuck_count: 0
+    stuck_count: 1
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
           agent: "main"
           comment: "Calculates score and returns results with explanations"
+        - working: false
+          agent: "testing"
+          comment: "❌ CRITICAL: API design flaw. Function signature expects Dict[str, int] answers and int time_taken as separate parameters, but FastAPI cannot handle large dictionaries as query parameters. Returns 422 error. API needs redesign to accept request body."
 
   - task: "POST /api/quiz/start - Start quick quiz"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
           agent: "main"
           comment: "Creates quiz with 20 random questions"
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Quiz starts successfully with exactly 20 questions. Returns quiz_id and questions array."
 
   - task: "POST /api/quiz/answer - Answer quiz question with instant feedback"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
           agent: "main"
           comment: "Returns instant feedback with correct answer and explanation"
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Instant feedback working correctly. Returns is_correct, correct_answer, and explanation fields."
+
+  - task: "POST /api/quiz/complete - Complete quiz session"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Quiz completion working. Marks quiz as complete and updates user stats."
 
   - task: "GET /api/stats/{user_id} - Get user statistics and progress"
     implemented: true
@@ -207,11 +243,38 @@ backend:
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: true
           agent: "main"
           comment: "Fixed ObjectId serialization issue, returns subject progress"
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: User stats working correctly. Returns all required fields including subject_progress with total, reviewed, mastered, and progress percentage."
+
+  - task: "GET /api/stats/{user_id}/detailed - Get detailed analytics"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Detailed stats working. Returns additional metrics: mock_test_avg_score and quiz_accuracy."
+
+  - task: "GET /api/mock-test/history/{user_id} - Get mock test history"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Mock test history endpoint working. Returns completed tests for user."
 
 metadata:
   created_by: "main_agent"
