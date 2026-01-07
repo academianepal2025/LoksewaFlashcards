@@ -3,13 +3,18 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useAppStore } from '../src/store/appStore';
 import { COLORS } from '../src/constants/theme';
+import { AuthProvider, useAuth } from '../src/context/AuthContext';
 
-export default function RootLayout() {
-  const initializeUser = useAppStore((state) => state.initializeUser);
+function RootLayoutContent() {
+  const { isAuthenticated, isLoading, user } = useAuth();
+  const { setUserId } = useAppStore();
 
+  // Sync auth user ID with app store
   useEffect(() => {
-    initializeUser();
-  }, []);
+    if (user?.user_id) {
+      setUserId(user.user_id);
+    }
+  }, [user?.user_id]);
 
   return (
     <>
@@ -20,11 +25,25 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: COLORS.background },
         }}
       >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="flashcard-study" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="mock-test" options={{ presentation: 'fullScreenModal' }} />
-        <Stack.Screen name="quiz" options={{ presentation: 'fullScreenModal' }} />
+        {!isAuthenticated ? (
+          <Stack.Screen name="login" options={{ headerShown: false }} />
+        ) : (
+          <>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="flashcard-study" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="mock-test" options={{ presentation: 'fullScreenModal' }} />
+            <Stack.Screen name="quiz" options={{ presentation: 'fullScreenModal' }} />
+          </>
+        )}
       </Stack>
     </>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <AuthProvider>
+      <RootLayoutContent />
+    </AuthProvider>
   );
 }
