@@ -455,6 +455,148 @@ class LokSewaAPITester:
                 
         except Exception as e:
             self.log_test("Stats API", False, f"Exception: {str(e)}")
+
+    def test_subscription_api(self):
+        """Test subscription API endpoints"""
+        print("\n=== Testing Subscription API ===")
+        
+        try:
+            # Test 1: Get subscription status
+            response = self.session.get(f"{self.base_url}/subscription/status/{self.test_user_id}")
+            
+            if response.status_code == 200:
+                status_data = response.json()
+                
+                # Check required fields
+                required_fields = ["status", "has_access", "trial_end_date", "days_remaining", "premium_price"]
+                missing_fields = [field for field in required_fields if field not in status_data]
+                
+                if not missing_fields:
+                    self.log_test("GET /api/subscription/status/{user_id}", True, 
+                                f"Subscription status retrieved: {status_data.get('status')}")
+                    
+                    # Validate premium price
+                    if status_data.get("premium_price") == 500:
+                        self.log_test("GET /api/subscription/status - Premium Price", True, 
+                                    "Premium price correctly set to Rs. 500")
+                    else:
+                        self.log_test("GET /api/subscription/status - Premium Price", False, 
+                                    f"Expected premium price 500, got {status_data.get('premium_price')}")
+                    
+                    # Validate status values
+                    valid_statuses = ["free_trial", "trial_expired", "payment_pending", "premium"]
+                    if status_data.get("status") in valid_statuses:
+                        self.log_test("GET /api/subscription/status - Status Value", True, 
+                                    f"Valid status: {status_data.get('status')}")
+                    else:
+                        self.log_test("GET /api/subscription/status - Status Value", False, 
+                                    f"Invalid status: {status_data.get('status')}")
+                        
+                    # Store initial status for later comparison
+                    self.initial_subscription_status = status_data.get("status")
+                    
+                else:
+                    self.log_test("GET /api/subscription/status/{user_id}", False, 
+                                f"Missing required fields: {missing_fields}")
+            else:
+                self.log_test("GET /api/subscription/status/{user_id}", False, 
+                            f"HTTP {response.status_code}: {response.text}")
+            
+            # Test 2: Upload payment receipt
+            dummy_image_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+            
+            receipt_data = {
+                "receipt_image": dummy_image_b64,
+                "remarks": f"test.user.{int(time.time())}@example.com"
+            }
+            
+            upload_response = self.session.post(
+                f"{self.base_url}/subscription/upload-receipt",
+                json=receipt_data
+            )
+            
+            if upload_response.status_code == 200:
+                upload_result = upload_response.json()
+                
+                if upload_result.get("success") and "receipt_id" in upload_result:
+                    self.log_test("POST /api/subscription/upload-receipt", True, 
+                                f"Receipt uploaded successfully: {upload_result.get('receipt_id')}")
+                    
+                    # Store receipt ID for later tests
+                    self.receipt_id = upload_result.get("receipt_id")
+                else:
+                    self.log_test("POST /api/subscription/upload-receipt", False, 
+                                "Missing success or receipt_id in response")
+            elif upload_response.status_code == 401:
+                self.log_test("POST /api/subscription/upload-receipt", True, 
+                            "Authentication required (expected behavior)")
+            elif upload_response.status_code == 400:
+                # Check if it's because user already has pending receipt
+                error_msg = upload_response.text
+                if "pending payment receipt" in error_msg:
+                    self.log_test("POST /api/subscription/upload-receipt", True, 
+                                "User already has pending receipt (expected)")
+                else:
+                    self.log_test("POST /api/subscription/upload-receipt", False, 
+                                f"HTTP 400: {error_msg}")
+            else:
+                self.log_test("POST /api/subscription/upload-receipt", False, 
+                            f"HTTP {upload_response.status_code}: {upload_response.text}")
+            
+            # Test 3: Get receipt status
+            receipt_status_response = self.session.get(f"{self.base_url}/subscription/receipt-status/{self.test_user_id}")
+            
+            if receipt_status_response.status_code == 200:
+                receipt_status = receipt_status_response.json()
+                
+                # Check required fields
+                required_fields = ["has_receipt", "status"]
+                missing_fields = [field for field in required_fields if field not in receipt_status]
+                
+                if not missing_fields:
+                    self.log_test("GET /api/subscription/receipt-status/{user_id}", True, 
+                                f"Receipt status retrieved: has_receipt={receipt_status.get('has_receipt')}")
+                    
+                    # If has_receipt is true, check additional fields
+                    if receipt_status.get("has_receipt"):
+                        additional_fields = ["receipt_id", "submitted_at"]
+                        missing_additional = [field for field in additional_fields if field not in receipt_status]
+                        
+                        if not missing_additional:
+                            self.log_test("GET /api/subscription/receipt-status - Additional Fields", True, 
+                                        "All additional fields present when has_receipt=true")
+                        else:
+                            self.log_test("GET /api/subscription/receipt-status - Additional Fields", False, 
+                                        f"Missing additional fields: {missing_additional}")
+                else:
+                    self.log_test("GET /api/subscription/receipt-status/{user_id}", False, 
+                                f"Missing required fields: {missing_fields}")
+            else:
+                self.log_test("GET /api/subscription/receipt-status/{user_id}", False, 
+                            f"HTTP {receipt_status_response.status_code}: {receipt_status_response.text}")
+            
+            # Test 4: Check if subscription status changed after receipt upload
+            if hasattr(self, 'initial_subscription_status'):
+                final_status_response = self.session.get(f"{self.base_url}/subscription/status/{self.test_user_id}")
+                
+                if final_status_response.status_code == 200:
+                    final_status_data = final_status_response.json()
+                    final_status = final_status_data.get("status")
+                    
+                    # If we successfully uploaded a receipt, status should change to payment_pending
+                    if hasattr(self, 'receipt_id'):
+                        if final_status == "payment_pending":
+                            self.log_test("Subscription Flow - Status Change", True, 
+                                        f"Status correctly changed to payment_pending after receipt upload")
+                        else:
+                            self.log_test("Subscription Flow - Status Change", False, 
+                                        f"Expected payment_pending, got {final_status}")
+                    else:
+                        self.log_test("Subscription Flow - Status Consistency", True, 
+                                    f"Status remains {final_status} (no receipt uploaded)")
+                        
+        except Exception as e:
+            self.log_test("Subscription API", False, f"Exception: {str(e)}")
     
     def run_all_tests(self):
         """Run all API tests"""
