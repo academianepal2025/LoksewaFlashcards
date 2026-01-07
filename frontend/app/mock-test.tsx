@@ -48,7 +48,7 @@ export default function MockTestScreen() {
   const [showResults, setShowResults] = useState(false);
   const [results, setResults] = useState<{ score: number; results: Result[] } | null>(null);
   const [timeLeft, setTimeLeft] = useState(45 * 60); // 45 minutes in seconds
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     startTest();
