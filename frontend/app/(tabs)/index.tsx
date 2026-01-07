@@ -45,13 +45,20 @@ export default function HomeScreen() {
 
   const fetchData = async () => {
     try {
-      const [subjectsRes, statsRes] = await Promise.all([
-        subjectApi.getAll(),
-        userId ? statsApi.get(userId) : Promise.resolve({ data: null }),
-      ]);
+      // Fetch subjects first - this is critical
+      const subjectsRes = await subjectApi.getAll();
       setSubjects(subjectsRes.data);
-      if (statsRes.data) {
-        setUserStats(statsRes.data);
+      
+      // Try to fetch stats separately (don't block if it fails)
+      if (userId) {
+        try {
+          const statsRes = await statsApi.get(userId);
+          if (statsRes.data) {
+            setUserStats(statsRes.data);
+          }
+        } catch (statsError) {
+          console.log('Stats fetch failed, continuing without stats');
+        }
       }
     } catch (error) {
       console.error('Error fetching data:', error);
