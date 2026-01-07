@@ -283,16 +283,14 @@ metadata:
   run_ui: false
 
 test_plan:
-  current_focus:
-    - "GET /api/subjects"
-    - "GET /api/questions"
-    - "GET /api/flashcards/due/{user_id}"
-    - "POST /api/flashcards/review"
-    - "GET /api/stats/{user_id}"
-  stuck_tasks: []
-  test_all: true
+  current_focus: []
+  stuck_tasks:
+    - "POST /api/mock-test/submit - Submit mock test answers"
+  test_all: false
   test_priority: "high_first"
 
 agent_communication:
     - agent: "main"
       message: "MVP implementation complete. All API endpoints implemented. Frontend screens (Home, Flashcards, Tests, Analytics, Profile) working. Need backend testing for all endpoints. SRS algorithm using SM-2. Mock tests have 50 questions with 45-min timer. Quick quizzes have 20 questions with instant feedback."
+    - agent: "testing"
+      message: "BACKEND TESTING COMPLETE. Results: 11/12 endpoints working correctly. CRITICAL ISSUE: POST /api/mock-test/submit has API design flaw - cannot accept large dictionaries as query parameters. All other core functionality (subjects, questions, flashcards/SRS, quiz, stats) working perfectly. SM-2 algorithm verified. Mock test returns 38 questions (limited by sample data). See detailed test results in status_history."
