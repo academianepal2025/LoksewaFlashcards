@@ -22,6 +22,21 @@ db = client[os.environ['DB_NAME']]
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
+# Helper to convert MongoDB document to dict (removes _id)
+def serialize_doc(doc):
+    if doc is None:
+        return None
+    if isinstance(doc, list):
+        return [serialize_doc(d) for d in doc]
+    if isinstance(doc, dict):
+        result = {}
+        for k, v in doc.items():
+            if k == '_id':
+                continue
+            result[k] = v
+        return result
+    return doc
+
 # ==================== MODELS ====================
 
 class Subject(BaseModel):
