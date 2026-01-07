@@ -478,7 +478,7 @@ async def start_mock_test(user_id: str, test_number: int):
         if q:
             questions_data.append(q)
     
-    return {"test_id": test.id, "questions": questions_data}
+    return {"test_id": test.id, "questions": serialize_doc(questions_data)}
 
 @api_router.post("/mock-test/submit")
 async def submit_mock_test(test_id: str, answers: Dict[str, int], time_taken: int):
