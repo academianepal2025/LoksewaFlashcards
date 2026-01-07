@@ -623,6 +623,7 @@ class LokSewaAPITester:
         self.test_mock_test_api()
         self.test_quiz_api()
         self.test_stats_api()
+        self.test_subscription_api()
         
         # Summary
         print("\n" + "=" * 60)
