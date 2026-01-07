@@ -398,4 +398,39 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 2,
   },
+  // Subscription banner styles
+  subscriptionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: SIZES.lg,
+    marginBottom: SIZES.md,
+    padding: SIZES.md,
+    backgroundColor: COLORS.primary + '10',
+    borderRadius: SIZES.radius,
+    borderWidth: 1,
+    borderColor: COLORS.primary + '30',
+  },
+  subscriptionBannerExpired: {
+    backgroundColor: COLORS.error + '10',
+    borderColor: COLORS.error + '30',
+  },
+  subscriptionBannerPending: {
+    backgroundColor: COLORS.warning + '10',
+    borderColor: COLORS.warning + '30',
+  },
+  bannerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  bannerText: {
+    fontSize: SIZES.sm,
+    color: COLORS.text,
+    marginLeft: SIZES.sm,
+    fontWeight: '500',
+  },
+  bannerTextExpired: {
+    color: COLORS.error,
+    fontWeight: '600',
+  },
 });
