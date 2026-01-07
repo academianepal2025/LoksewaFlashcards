@@ -527,7 +527,7 @@ async def submit_mock_test(test_id: str, answers: Dict[str, int], time_taken: in
 @api_router.get("/mock-test/history/{user_id}")
 async def get_mock_test_history(user_id: str):
     tests = await db.mock_tests.find({"user_id": user_id, "completed": True}).to_list(100)
-    return tests
+    return serialize_doc(tests)
 
 # Quick Quiz endpoints
 @api_router.post("/quiz/start")
