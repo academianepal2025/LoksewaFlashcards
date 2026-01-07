@@ -5,9 +5,11 @@ import { View, ActivityIndicator } from 'react-native';
 import { useAppStore } from '../src/store/appStore';
 import { COLORS } from '../src/constants/theme';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
+import { SubscriptionProvider, useSubscription } from '../src/context/SubscriptionContext';
 
 function RootLayoutContent() {
   const { isAuthenticated, isLoading, user } = useAuth();
+  const { isTrialExpired, hasAccess, isLoading: subscriptionLoading } = useSubscription();
   const { setUserId } = useAppStore();
   const router = useRouter();
   const segments = useSegments();
@@ -23,10 +25,11 @@ function RootLayoutContent() {
   useEffect(() => {
     console.log('Auth state:', { isAuthenticated, isLoading, segments });
     
-    if (isLoading) return;
+    if (isLoading || subscriptionLoading) return;
 
     const inAuthGroup = segments[0] === 'login';
-    console.log('In auth group:', inAuthGroup);
+    const inPaymentScreen = segments[0] === 'payment';
+    console.log('In auth group:', inAuthGroup, 'In payment screen:', inPaymentScreen);
 
     if (!isAuthenticated && !inAuthGroup) {
       // Redirect to login
@@ -37,9 +40,9 @@ function RootLayoutContent() {
       console.log('Redirecting to home...');
       router.replace('/');
     }
-  }, [isAuthenticated, isLoading, segments]);
+  }, [isAuthenticated, isLoading, segments, subscriptionLoading]);
 
-  if (isLoading) {
+  if (isLoading || subscriptionLoading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background }}>
         <ActivityIndicator size="large" color={COLORS.primary} />
@@ -62,6 +65,7 @@ function RootLayoutContent() {
         <Stack.Screen name="flashcard-study" options={{ presentation: 'modal' }} />
         <Stack.Screen name="mock-test" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="quiz" options={{ presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="payment" options={{ presentation: 'modal' }} />
       </Stack>
     </>
   );
@@ -70,7 +74,9 @@ function RootLayoutContent() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <RootLayoutContent />
+      <SubscriptionProvider>
+        <RootLayoutContent />
+      </SubscriptionProvider>
     </AuthProvider>
   );
 }
