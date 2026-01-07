@@ -18,8 +18,10 @@ import { useAuth } from '../../src/context/AuthContext';
 import { useSubscription } from '../../src/context/SubscriptionContext';
 
 export default function ProfileScreen() {
+  const router = useRouter();
   const { userId, userStats } = useAppStore();
   const { user, logout } = useAuth();
+  const { isPremium, isTrialExpired, isPaymentPending, daysRemaining, hasAccess } = useSubscription();
   const [studyDays, setStudyDays] = useState(0);
 
   useEffect(() => {
