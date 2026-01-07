@@ -6,7 +6,7 @@ Debug script to check question distribution and mock test logic
 import requests
 import json
 
-BASE_URL = "https://loksewamaster.preview.emergentagent.com/api"
+BASE_URL = "https://loksewa-prep-3.preview.emergentagent.com/api"
 
 def debug_questions():
     print("=== Debugging Question Distribution ===")

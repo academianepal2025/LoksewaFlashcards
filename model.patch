@@ -18,7 +18,7 @@ index 67b6f16..e69de29 100644
 -+import json
 -+import time
 -+
--+BASE_URL = "https://loksewamaster.preview.emergentagent.com/api"
+-+BASE_URL = "https://loksewa-prep-3.preview.emergentagent.com/api"
 -+
 -+def test_critical_apis():
 -+    print("🔍 CRITICAL API FUNCTIONALITY TEST")
@@ -201,7 +201,7 @@ index 67b6f16..e69de29 100644
 -+import requests
 -+import json
 -+
--+BASE_URL = "https://loksewamaster.preview.emergentagent.com/api"
+-+BASE_URL = "https://loksewa-prep-3.preview.emergentagent.com/api"
 -+
 -+def debug_mock_test_submit():
 -+    print("🔍 Debugging Mock Test Submit Issue")
@@ -282,7 +282,7 @@ index 67b6f16..e69de29 100644
 -+import requests
 -+import json
 -+
--+BASE_URL = "https://loksewamaster.preview.emergentagent.com/api"
+-+BASE_URL = "https://loksewa-prep-3.preview.emergentagent.com/api"
 -+
 -+def debug_questions():
 -+    print("=== Debugging Question Distribution ===")
@@ -926,7 +926,7 @@ index 67b6f16..e69de29 100644
 ---- /dev/null
 -+++ b/frontend/.metro-cache/cache/9f/088e15d844ba7710821840298a49f9ffcae626b535a8e79b0b307e0080588f7f596921
 -@@ -0,0 +1 @@
--+{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://loksewamaster.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,91],[15,3,1,92],[16,0,1,93],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+-+{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://loksewa-prep-3.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,91],[15,3,1,92],[16,0,1,93],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
 -\ No newline at end of file
 -diff --git a/frontend/.metro-cache/cache/9f/4d9fdd4eee1cc86ca4b3923aa3517b4e77868439280fb434d4697c7b911271406c81f3 b/frontend/.metro-cache/cache/9f/4d9fdd4eee1cc86ca4b3923aa3517b4e77868439280fb434d4697c7b911271406c81f3
 -new file mode 100644
@@ -1310,7 +1310,7 @@ index 67b6f16..e69de29 100644
 -+import requests
 -+import json
 -+
--+BASE_URL = "https://loksewamaster.preview.emergentagent.com/api"
+-+BASE_URL = "https://loksewa-prep-3.preview.emergentagent.com/api"
 -+
 -+def test_mock_submit_correct_format():
 -+    print("🔍 Testing Mock Test Submit with Correct Format")

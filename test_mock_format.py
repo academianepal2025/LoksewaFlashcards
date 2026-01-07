@@ -6,7 +6,7 @@ Test mock test submit with correct API format
 import requests
 import json
 
-BASE_URL = "https://loksewamaster.preview.emergentagent.com/api"
+BASE_URL = "https://loksewa-prep-3.preview.emergentagent.com/api"
 
 def test_mock_submit_correct_format():
     print("🔍 Testing Mock Test Submit with Correct Format")
