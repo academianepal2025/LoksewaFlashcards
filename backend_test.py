@@ -18,7 +18,13 @@ class LokSewaAPITester:
     def __init__(self):
         self.base_url = BASE_URL
         self.test_user_id = "user_1767774240579"
+        self.test_session_token = "test_session_1767774240579"
         self.session = requests.Session()
+        # Set default headers for authentication
+        self.session.headers.update({
+            "Authorization": f"Bearer {self.test_session_token}",
+            "Content-Type": "application/json"
+        })
         self.test_results = []
         
     def log_test(self, test_name: str, success: bool, details: str = "", response_data: Any = None):
