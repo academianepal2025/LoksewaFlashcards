@@ -6,15 +6,18 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, SIZES, SHADOWS } from '../../src/constants/theme';
 import { useAppStore } from '../../src/store/appStore';
+import { useAuth } from '../../src/context/AuthContext';
 
 export default function ProfileScreen() {
   const { userId, userStats } = useAppStore();
+  const { user, logout } = useAuth();
   const [studyDays, setStudyDays] = useState(0);
 
   useEffect(() => {
@@ -43,6 +46,21 @@ export default function ProfileScreen() {
             await AsyncStorage.clear();
             Alert.alert('Progress Reset', 'Please restart the app to continue.');
           },
+        },
+      ]
+    );
+  };
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Logout',
+      'Are you sure you want to logout?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Logout',
+          style: 'destructive',
+          onPress: logout,
         },
       ]
     );
