@@ -116,6 +116,53 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* Subscription Status Card */}
+        <TouchableOpacity 
+          style={[
+            styles.subscriptionCard,
+            isPremium && styles.subscriptionCardPremium,
+            isPaymentPending && styles.subscriptionCardPending,
+            isTrialExpired && styles.subscriptionCardExpired,
+          ]}
+          onPress={() => !isPremium && router.push('/payment')}
+          disabled={isPremium}
+        >
+          <View style={styles.subscriptionIcon}>
+            <Feather 
+              name={isPremium ? 'award' : isPaymentPending ? 'clock' : isTrialExpired ? 'alert-circle' : 'gift'} 
+              size={24} 
+              color={isPremium ? COLORS.success : isPaymentPending ? COLORS.warning : isTrialExpired ? COLORS.error : COLORS.primary} 
+            />
+          </View>
+          <View style={styles.subscriptionInfo}>
+            <Text style={styles.subscriptionTitle}>
+              {isPremium ? 'Premium Member' : 
+               isPaymentPending ? 'Payment Pending' : 
+               isTrialExpired ? 'Trial Expired' : 
+               'Free Trial'}
+            </Text>
+            <Text style={styles.subscriptionSubtext}>
+              {isPremium ? 'Lifetime access activated' : 
+               isPaymentPending ? 'Your payment is under review' : 
+               isTrialExpired ? 'Upgrade to continue learning' : 
+               `${daysRemaining} days remaining`}
+            </Text>
+          </View>
+          {!isPremium && (
+            <View style={[
+              styles.subscriptionBadge,
+              isTrialExpired && styles.subscriptionBadgeExpired
+            ]}>
+              <Text style={[
+                styles.subscriptionBadgeText,
+                isTrialExpired && styles.subscriptionBadgeTextExpired
+              ]}>
+                {isPaymentPending ? 'View Status' : 'Upgrade'}
+              </Text>
+            </View>
+          )}
+        </TouchableOpacity>
+
         {/* Quick Stats */}
         <View style={styles.quickStats}>
           <View style={styles.statItem}>
