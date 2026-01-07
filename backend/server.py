@@ -320,6 +320,7 @@ async def get_due_flashcards(user_id: str, subject_id: Optional[str] = None, lim
         query["subject_id"] = subject_id
     
     due_cards = await db.flashcard_progress.find(query).to_list(limit)
+    due_cards = serialize_doc(due_cards)
     
     # If no due cards, get new questions
     if not due_cards:
@@ -344,7 +345,7 @@ async def get_due_flashcards(user_id: str, subject_id: Optional[str] = None, lim
     for card in due_cards:
         question = await db.questions.find_one({"id": card["question_id"]})
         if question:
-            result.append({**card, "question": question})
+            result.append({**serialize_doc(card), "question": serialize_doc(question)})
     
     return result
 
