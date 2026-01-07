@@ -591,8 +591,9 @@ async def complete_quiz(quiz_id: str):
 async def get_user_stats(user_id: str):
     stats = await db.user_stats.find_one({"user_id": user_id})
     if not stats:
-        stats = UserStats(user_id=user_id).dict()
-        await db.user_stats.insert_one(stats)
+        new_stats = UserStats(user_id=user_id).dict()
+        await db.user_stats.insert_one(new_stats.copy())  # Insert a copy
+        stats = new_stats  # Use original dict without _id
     else:
         stats = serialize_doc(stats)
     
