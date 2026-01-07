@@ -182,7 +182,7 @@ backend:
 
   - task: "POST /api/mock-test/submit - Submit mock test answers"
     implemented: true
-    working: false
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 1
     priority: "medium"
@@ -194,6 +194,9 @@ backend:
         - working: false
           agent: "testing"
           comment: "❌ CRITICAL: API design flaw. Function signature expects Dict[str, int] answers and int time_taken as separate parameters, but FastAPI cannot handle large dictionaries as query parameters. Returns 422 error. API needs redesign to accept request body."
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Mock test submit now working correctly. API accepts request body with answers and time_taken. Score calculation working properly. Returns score, total, and results array. Previous API design issue has been resolved."
 
   - task: "POST /api/quiz/start - Start quick quiz"
     implemented: true
