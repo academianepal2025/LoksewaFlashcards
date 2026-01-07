@@ -544,7 +544,7 @@ async def start_quiz(user_id: str, quiz_number: int):
     
     await db.quizzes.insert_one(quiz.dict())
     
-    return {"quiz_id": quiz.id, "questions": selected}
+    return {"quiz_id": quiz.id, "questions": serialize_doc(selected)}
 
 @api_router.post("/quiz/answer")
 async def answer_quiz_question(quiz_id: str, question_id: str, answer: int):
