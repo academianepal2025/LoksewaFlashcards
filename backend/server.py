@@ -439,6 +439,7 @@ async def exchange_session(request: SessionRequest, response: Response):
             
             # Generate user_id
             user_id = f"user_{uuid.uuid4().hex[:12]}"
+            now = datetime.now(timezone.utc)
             
             # Check if user exists by email
             existing_user = await db.users.find_one({"email": session_data.email}, {"_id": 0})
@@ -446,13 +447,17 @@ async def exchange_session(request: SessionRequest, response: Response):
             if existing_user:
                 user_id = existing_user["user_id"]
             else:
-                # Create new user
+                # Create new user with trial subscription
+                trial_end = now + timedelta(days=FREE_TRIAL_DAYS)
                 new_user = {
                     "user_id": user_id,
                     "email": session_data.email,
                     "name": session_data.name,
                     "picture": session_data.picture,
-                    "created_at": datetime.now(timezone.utc)
+                    "created_at": now,
+                    "subscription_status": SubscriptionStatus.FREE_TRIAL,
+                    "trial_end_date": trial_end,
+                    "premium_activated_at": None
                 }
                 await db.users.insert_one(new_user)
                 
