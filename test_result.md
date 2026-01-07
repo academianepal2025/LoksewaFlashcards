@@ -281,39 +281,48 @@ backend:
 
   - task: "GET /api/subscription/status/{user_id} - Get subscription status"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
           agent: "main"
           comment: "Implemented subscription status endpoint with trial tracking and expiry"
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Subscription status endpoint working correctly. Returns all required fields (status, has_access, trial_end_date, days_remaining, premium_price). Premium price correctly set to Rs. 500. Valid status values returned (free_trial, trial_expired, payment_pending, premium)."
 
   - task: "POST /api/subscription/upload-receipt - Upload payment receipt"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
           agent: "main"
           comment: "Implemented receipt upload with base64 image storage"
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Receipt upload endpoint working correctly. Accepts base64 image and remarks. Returns success and receipt_id. Properly updates user subscription status to payment_pending after upload. Authentication required as expected."
 
   - task: "GET /api/subscription/receipt-status/{user_id} - Get receipt status"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
           agent: "main"
           comment: "Implemented receipt status check endpoint"
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Receipt status endpoint working correctly. Returns has_receipt and status fields. When has_receipt=true, includes additional fields (receipt_id, submitted_at). Properly tracks receipt submission status."
 
 metadata:
   created_by: "main_agent"
