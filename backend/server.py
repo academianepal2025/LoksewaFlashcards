@@ -1,9 +1,10 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, Cookie
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, Cookie, UploadFile, File, Form
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import base64
 from pathlib import Path
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
@@ -23,6 +24,17 @@ db = client[os.environ['DB_NAME']]
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
+# ==================== SUBSCRIPTION MODELS ====================
+
+class SubscriptionStatus:
+    FREE_TRIAL = "free_trial"
+    TRIAL_EXPIRED = "trial_expired"
+    PAYMENT_PENDING = "payment_pending"
+    PREMIUM = "premium"
+
+FREE_TRIAL_DAYS = 3
+PREMIUM_PRICE = 500  # Rs. 500
+
 # ==================== AUTH MODELS ====================
 
 class User(BaseModel):
@@ -31,6 +43,21 @@ class User(BaseModel):
     name: str
     picture: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    # Subscription fields
+    subscription_status: str = SubscriptionStatus.FREE_TRIAL
+    trial_end_date: Optional[datetime] = None
+    premium_activated_at: Optional[datetime] = None
+
+class PaymentReceipt(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    email: str
+    receipt_image: str  # Base64 encoded
+    remarks: str
+    status: str = "pending"  # pending, approved, rejected
+    submitted_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    reviewed_at: Optional[datetime] = None
+    reviewed_by: Optional[str] = None
 
 class UserSession(BaseModel):
     user_id: str
@@ -44,6 +71,66 @@ class SessionDataResponse(BaseModel):
     name: str
     picture: Optional[str] = None
     session_token: str
+
+# ==================== SUBSCRIPTION HELPERS ====================
+
+def calculate_trial_end_date(created_at: datetime) -> datetime:
+    """Calculate trial end date (3 days from signup)"""
+    return created_at + timedelta(days=FREE_TRIAL_DAYS)
+
+def get_subscription_status(user_doc: dict) -> dict:
+    """Get current subscription status for a user"""
+    now = datetime.now(timezone.utc)
+    
+    status = user_doc.get("subscription_status", SubscriptionStatus.FREE_TRIAL)
+    created_at = user_doc.get("created_at", now)
+    
+    # Make created_at timezone aware if not
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    
+    trial_end = user_doc.get("trial_end_date") or calculate_trial_end_date(created_at)
+    if trial_end.tzinfo is None:
+        trial_end = trial_end.replace(tzinfo=timezone.utc)
+    
+    # Check if premium
+    if status == SubscriptionStatus.PREMIUM:
+        return {
+            "status": SubscriptionStatus.PREMIUM,
+            "has_access": True,
+            "trial_end_date": None,
+            "days_remaining": None,
+            "premium_price": PREMIUM_PRICE
+        }
+    
+    # Check if payment pending
+    if status == SubscriptionStatus.PAYMENT_PENDING:
+        return {
+            "status": SubscriptionStatus.PAYMENT_PENDING,
+            "has_access": False,
+            "trial_end_date": trial_end.isoformat(),
+            "days_remaining": 0,
+            "premium_price": PREMIUM_PRICE
+        }
+    
+    # Check trial status
+    if now < trial_end:
+        days_remaining = (trial_end - now).days
+        return {
+            "status": SubscriptionStatus.FREE_TRIAL,
+            "has_access": True,
+            "trial_end_date": trial_end.isoformat(),
+            "days_remaining": max(0, days_remaining),
+            "premium_price": PREMIUM_PRICE
+        }
+    else:
+        return {
+            "status": SubscriptionStatus.TRIAL_EXPIRED,
+            "has_access": False,
+            "trial_end_date": trial_end.isoformat(),
+            "days_remaining": 0,
+            "premium_price": PREMIUM_PRICE
+        }
 
 # ==================== AUTH HELPERS ====================
 
