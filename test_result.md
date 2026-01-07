@@ -279,6 +279,42 @@ backend:
           agent: "testing"
           comment: "✅ TESTED: Mock test history endpoint working. Returns completed tests for user."
 
+  - task: "GET /api/subscription/status/{user_id} - Get subscription status"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Implemented subscription status endpoint with trial tracking and expiry"
+
+  - task: "POST /api/subscription/upload-receipt - Upload payment receipt"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Implemented receipt upload with base64 image storage"
+
+  - task: "GET /api/subscription/receipt-status/{user_id} - Get receipt status"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Implemented receipt status check endpoint"
+
 metadata:
   created_by: "main_agent"
   version: "1.0"
