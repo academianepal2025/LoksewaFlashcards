@@ -44,45 +44,51 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
 
   const fetchData = async () => {
+    console.log('Starting fetchData...');
+    setLoading(true);
     try {
       // Fetch subjects first - this is critical (doesn't depend on userId)
+      console.log('Fetching subjects...');
       const subjectsRes = await subjectApi.getAll();
-      console.log('Subjects fetched:', subjectsRes.data?.length);
-      setSubjects(subjectsRes.data);
-      
-      // Try to fetch stats separately (don't block if it fails)
-      if (userId) {
-        try {
-          const statsRes = await statsApi.get(userId);
-          if (statsRes.data) {
-            setUserStats(statsRes.data);
-          }
-        } catch (statsError) {
-          console.log('Stats fetch failed, continuing without stats');
-        }
+      console.log('Subjects fetched:', subjectsRes.data?.length, subjectsRes.data);
+      if (subjectsRes.data && Array.isArray(subjectsRes.data)) {
+        setSubjects(subjectsRes.data);
       }
     } catch (error) {
-      console.error('Error fetching data:', error);
-    } finally {
-      setLoading(false);
+      console.error('Error fetching subjects:', error);
     }
+    
+    // Try to fetch stats separately (don't block if it fails)
+    if (userId) {
+      try {
+        console.log('Fetching stats for user:', userId);
+        const statsRes = await statsApi.get(userId);
+        if (statsRes.data) {
+          setUserStats(statsRes.data);
+        }
+      } catch (statsError) {
+        console.log('Stats fetch failed, continuing without stats');
+      }
+    }
+    
+    setLoading(false);
   };
 
   useEffect(() => {
-    // Always fetch subjects on mount, regardless of userId
+    // Always fetch subjects on mount
     fetchData();
   }, []);
 
   // Fetch stats when userId becomes available
   useEffect(() => {
-    if (userId && subjects.length > 0) {
+    if (userId) {
       statsApi.get(userId).then(res => {
         if (res.data) {
           setUserStats(res.data);
         }
       }).catch(() => {});
     }
-  }, [userId, subjects.length]);
+  }, [userId]);
 
   const onRefresh = async () => {
     setRefreshing(true);
