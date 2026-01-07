@@ -21,15 +21,20 @@ function RootLayoutContent() {
 
   // Handle auth redirects
   useEffect(() => {
+    console.log('Auth state:', { isAuthenticated, isLoading, segments });
+    
     if (isLoading) return;
 
     const inAuthGroup = segments[0] === 'login';
+    console.log('In auth group:', inAuthGroup);
 
     if (!isAuthenticated && !inAuthGroup) {
       // Redirect to login
+      console.log('Redirecting to login...');
       router.replace('/login');
     } else if (isAuthenticated && inAuthGroup) {
       // Redirect to home
+      console.log('Redirecting to home...');
       router.replace('/');
     }
   }, [isAuthenticated, isLoading, segments]);
