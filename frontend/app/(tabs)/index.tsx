@@ -45,8 +45,9 @@ export default function HomeScreen() {
 
   const fetchData = async () => {
     try {
-      // Fetch subjects first - this is critical
+      // Fetch subjects first - this is critical (doesn't depend on userId)
       const subjectsRes = await subjectApi.getAll();
+      console.log('Subjects fetched:', subjectsRes.data?.length);
       setSubjects(subjectsRes.data);
       
       // Try to fetch stats separately (don't block if it fails)
@@ -68,10 +69,20 @@ export default function HomeScreen() {
   };
 
   useEffect(() => {
-    if (userId) {
-      fetchData();
+    // Always fetch subjects on mount, regardless of userId
+    fetchData();
+  }, []);
+
+  // Fetch stats when userId becomes available
+  useEffect(() => {
+    if (userId && subjects.length > 0) {
+      statsApi.get(userId).then(res => {
+        if (res.data) {
+          setUserStats(res.data);
+        }
+      }).catch(() => {});
     }
-  }, [userId]);
+  }, [userId, subjects.length]);
 
   const onRefresh = async () => {
     setRefreshing(true);
