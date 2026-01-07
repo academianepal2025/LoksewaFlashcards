@@ -17,7 +17,7 @@ BASE_URL = "https://loksewamaster.preview.emergentagent.com/api"
 class LokSewaAPITester:
     def __init__(self):
         self.base_url = BASE_URL
-        self.test_user_id = "test_user_12345"
+        self.test_user_id = "user_1767774240579"
         self.session = requests.Session()
         self.test_results = []
         
