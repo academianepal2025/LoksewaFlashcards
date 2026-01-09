@@ -89,6 +89,18 @@ def get_subscription_status(user_doc: dict) -> dict:
     """Get current subscription status for a user"""
     now = datetime.now(timezone.utc)
     
+    # Admin users always have full access
+    user_email = user_doc.get("email", "")
+    if is_admin_email(user_email):
+        return {
+            "status": SubscriptionStatus.PREMIUM,
+            "has_access": True,
+            "trial_end_date": None,
+            "days_remaining": None,
+            "premium_price": PREMIUM_PRICE,
+            "is_admin": True
+        }
+    
     status = user_doc.get("subscription_status", SubscriptionStatus.FREE_TRIAL)
     created_at = user_doc.get("created_at", now)
     
