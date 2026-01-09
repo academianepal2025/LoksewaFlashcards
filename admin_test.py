@@ -407,7 +407,7 @@ class AdminAPITester:
         }
         
         # Step 1: Database setup
-        if self.db:
+        if self.db is not None:
             results['database_setup'] = True
             print("✅ Database connection established")
         else:
