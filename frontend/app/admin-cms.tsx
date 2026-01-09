@@ -96,6 +96,7 @@ export default function AdminCMSScreen() {
   useEffect(() => {
     if (isAdmin) {
       fetchSubjects();
+      fetchMockTestSets();
     }
   }, [isAdmin]);
 
@@ -139,9 +140,19 @@ export default function AdminCMSScreen() {
     }
   };
 
+  const fetchMockTestSets = async () => {
+    try {
+      const response = await adminApi.getMockTestSets();
+      setMockTestSets(response.data);
+    } catch (error) {
+      console.error('Error fetching mock test sets:', error);
+    }
+  };
+
   const onRefresh = async () => {
     setRefreshing(true);
     await fetchSubjects();
+    await fetchMockTestSets();
     if (selectedSubject) {
       await fetchQuestions(selectedSubject);
     }
