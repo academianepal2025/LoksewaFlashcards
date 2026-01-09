@@ -1099,6 +1099,38 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: SIZES.xs,
   },
+  emptySubtext: {
+    fontSize: SIZES.sm,
+    color: COLORS.textLight,
+    marginTop: SIZES.xs,
+    textAlign: 'center',
+  },
+  // Mock test card styles
+  mockTestCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: SIZES.radius,
+    padding: SIZES.md,
+    marginBottom: SIZES.sm,
+    ...SHADOWS.small,
+  },
+  mockTestHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  mockTestInfo: {
+    flex: 1,
+    marginLeft: SIZES.md,
+  },
+  mockTestName: {
+    fontSize: SIZES.md,
+    fontWeight: '600',
+    color: COLORS.text,
+  },
+  mockTestMeta: {
+    fontSize: SIZES.sm,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
   // Modal styles
   modalOverlay: {
     flex: 1,
