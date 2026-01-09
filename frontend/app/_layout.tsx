@@ -67,6 +67,7 @@ function RootLayoutContent() {
         <Stack.Screen name="quiz" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="payment" options={{ presentation: 'modal' }} />
         <Stack.Screen name="admin" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="admin-cms" options={{ presentation: 'modal' }} />
       </Stack>
     </>
   );
