@@ -38,6 +38,10 @@ PREMIUM_PRICE = 500  # Rs. 500
 # Admin email whitelist
 ADMIN_EMAILS = ["shahrammy131@gmail.com"]
 
+def is_admin_email(email: str) -> bool:
+    """Check if email is an admin email"""
+    return email in ADMIN_EMAILS
+
 # ==================== AUTH MODELS ====================
 
 class User(BaseModel):
