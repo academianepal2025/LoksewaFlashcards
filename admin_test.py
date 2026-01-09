@@ -107,7 +107,7 @@ class AdminAPITester:
         """Create regular user and session for testing non-admin access"""
         print(f"\n🔧 Creating regular user and session...")
         
-        if not self.db:
+        if self.db is None:
             print("❌ No database connection")
             return False
         
