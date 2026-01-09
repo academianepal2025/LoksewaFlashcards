@@ -1032,6 +1032,231 @@ async def admin_get_subjects(request: Request):
     
     return subjects_with_counts
 
+# ==================== ADMIN MOCK TEST MANAGEMENT ====================
+
+class MockTestSetInput(BaseModel):
+    test_name: str
+    subject_id: Optional[str] = None
+    questions: List[QuestionInput]
+
+@api_router.get("/admin/mock-test-sets")
+async def admin_get_mock_test_sets(request: Request):
+    """Get all mock test sets (Admin only)"""
+    await verify_admin(request)
+    
+    test_sets = await db.mock_test_sets.find({}, {"_id": 0}).to_list(100)
+    return serialize_doc(test_sets)
+
+@api_router.post("/admin/mock-test-sets/create")
+async def admin_create_mock_test_set(request: Request, test_set: MockTestSetInput):
+    """Create a new mock test set with questions (Admin only)"""
+    admin_user = await verify_admin(request)
+    
+    test_set_id = str(uuid.uuid4())
+    question_ids = []
+    errors = []
+    
+    valid_subject_ids = [s["id"] for s in SUBJECTS_DATA]
+    
+    # Add all questions
+    for idx, q in enumerate(test_set.questions):
+        try:
+            subject_id = q.subject_id or test_set.subject_id or "general-knowledge"
+            if subject_id not in valid_subject_ids:
+                subject_id = "general-knowledge"
+            
+            question_id = str(uuid.uuid4())
+            question_doc = {
+                "id": question_id,
+                "subject_id": subject_id,
+                "subtopic": q.subtopic or test_set.test_name,
+                "question": q.question,
+                "options": q.options,
+                "correct_answer": q.correct_answer,
+                "explanation": q.explanation,
+                "difficulty": q.difficulty,
+                "mock_test_set_id": test_set_id,
+                "created_by": admin_user.get("email"),
+                "created_at": datetime.now(timezone.utc)
+            }
+            
+            await db.questions.insert_one(question_doc)
+            question_ids.append(question_id)
+        except Exception as e:
+            errors.append(f"Question {idx}: {str(e)}")
+    
+    # Create the mock test set record
+    test_set_doc = {
+        "id": test_set_id,
+        "name": test_set.test_name,
+        "subject_id": test_set.subject_id,
+        "question_ids": question_ids,
+        "question_count": len(question_ids),
+        "created_by": admin_user.get("email"),
+        "created_at": datetime.now(timezone.utc)
+    }
+    
+    await db.mock_test_sets.insert_one(test_set_doc)
+    
+    return {
+        "success": True,
+        "test_set_id": test_set_id,
+        "questions_added": len(question_ids),
+        "errors": errors if errors else None
+    }
+
+@api_router.post("/admin/mock-test-sets/import-text")
+async def admin_import_mock_test_from_text(request: Request):
+    """
+    Import mock test from text/TXT format (Admin only)
+    
+    Expected format (each question separated by blank lines):
+    1. Question text here?
+    A) Option 1
+    B) Option 2
+    C) Option 3
+    D) Option 4
+    Answer: B
+    Explanation: Explanation text here.
+    
+    OR simple format:
+    1. Question text?
+    a. Option 1
+    b. Option 2
+    c. Option 3
+    d. Option 4
+    Ans: b
+    """
+    admin_user = await verify_admin(request)
+    
+    body = await request.json()
+    text_content = body.get("content", "")
+    test_name = body.get("test_name", f"Mock Test {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+    subject_id = body.get("subject_id", "general-knowledge")
+    
+    if not text_content.strip():
+        raise HTTPException(status_code=400, detail="No content provided")
+    
+    # Parse the text content
+    questions = []
+    errors = []
+    
+    # Split by question numbers or double newlines
+    import re
+    
+    # Try to split by question patterns
+    question_blocks = re.split(r'\n\s*\n+|\n(?=\d+[\.\)]\s)', text_content.strip())
+    question_blocks = [b.strip() for b in question_blocks if b.strip()]
+    
+    for idx, block in enumerate(question_blocks):
+        try:
+            lines = [l.strip() for l in block.split('\n') if l.strip()]
+            if len(lines) < 5:
+                continue
+            
+            # Extract question (first line, remove number prefix)
+            question_text = re.sub(r'^\d+[\.\)]\s*', '', lines[0])
+            
+            # Extract options
+            options = []
+            answer_idx = 0
+            explanation = ""
+            
+            for line in lines[1:]:
+                # Check for options (A), a., A., etc.)
+                option_match = re.match(r'^[A-Da-d][\.\)]\s*(.+)', line)
+                if option_match:
+                    options.append(option_match.group(1))
+                # Check for answer
+                elif line.lower().startswith(('answer:', 'ans:', 'correct:')):
+                    answer_text = re.sub(r'^(answer|ans|correct)[:\s]+', '', line, flags=re.IGNORECASE).strip()
+                    # Map A/B/C/D or a/b/c/d to index
+                    answer_map = {'a': 0, 'b': 1, 'c': 2, 'd': 3, 'A': 0, 'B': 1, 'C': 2, 'D': 3}
+                    if answer_text in answer_map:
+                        answer_idx = answer_map[answer_text]
+                    elif answer_text.isdigit():
+                        answer_idx = int(answer_text) - 1
+                # Check for explanation
+                elif line.lower().startswith(('explanation:', 'exp:')):
+                    explanation = re.sub(r'^(explanation|exp)[:\s]+', '', line, flags=re.IGNORECASE).strip()
+            
+            if len(options) >= 4 and question_text:
+                questions.append({
+                    "question": question_text,
+                    "options": options[:4],
+                    "correct_answer": min(answer_idx, len(options) - 1),
+                    "explanation": explanation,
+                    "subject_id": subject_id,
+                    "subtopic": test_name,
+                    "difficulty": "medium"
+                })
+        except Exception as e:
+            errors.append(f"Block {idx}: {str(e)}")
+    
+    if not questions:
+        raise HTTPException(status_code=400, detail="No valid questions found in the text. Please check the format.")
+    
+    # Create the mock test set
+    test_set_id = str(uuid.uuid4())
+    question_ids = []
+    
+    for q in questions:
+        question_id = str(uuid.uuid4())
+        question_doc = {
+            "id": question_id,
+            "subject_id": q["subject_id"],
+            "subtopic": q["subtopic"],
+            "question": q["question"],
+            "options": q["options"],
+            "correct_answer": q["correct_answer"],
+            "explanation": q["explanation"],
+            "difficulty": q["difficulty"],
+            "mock_test_set_id": test_set_id,
+            "created_by": admin_user.get("email"),
+            "created_at": datetime.now(timezone.utc)
+        }
+        await db.questions.insert_one(question_doc)
+        question_ids.append(question_id)
+    
+    # Create the mock test set record
+    test_set_doc = {
+        "id": test_set_id,
+        "name": test_name,
+        "subject_id": subject_id,
+        "question_ids": question_ids,
+        "question_count": len(question_ids),
+        "created_by": admin_user.get("email"),
+        "created_at": datetime.now(timezone.utc)
+    }
+    
+    await db.mock_test_sets.insert_one(test_set_doc)
+    
+    return {
+        "success": True,
+        "test_set_id": test_set_id,
+        "test_name": test_name,
+        "questions_added": len(question_ids),
+        "total_parsed": len(question_blocks),
+        "errors": errors if errors else None
+    }
+
+@api_router.delete("/admin/mock-test-sets/{test_set_id}")
+async def admin_delete_mock_test_set(test_set_id: str, request: Request):
+    """Delete a mock test set and its questions (Admin only)"""
+    await verify_admin(request)
+    
+    test_set = await db.mock_test_sets.find_one({"id": test_set_id})
+    if not test_set:
+        raise HTTPException(status_code=404, detail="Mock test set not found")
+    
+    # Delete all questions in this set
+    await db.questions.delete_many({"mock_test_set_id": test_set_id})
+    
+    # Delete the test set
+    await db.mock_test_sets.delete_one({"id": test_set_id})
+    
+    return {"success": True, "message": f"Deleted test set and {len(test_set.get('question_ids', []))} questions"}
+
 # Subjects endpoints
 @api_router.get("/subjects", response_model=List[Subject])
 async def get_subjects():
