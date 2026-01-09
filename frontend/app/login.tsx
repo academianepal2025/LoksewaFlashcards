@@ -58,7 +58,7 @@ export default function LoginScreen() {
             </View>
             <View style={styles.featureText}>
               <Text style={styles.featureTitle}>Mock Tests</Text>
-              <Text style={styles.featureDesc}>25 timed exams</Text>
+              <Text style={styles.featureDesc}>Timed exams</Text>
             </View>
           </View>
           
@@ -100,9 +100,9 @@ export default function LoginScreen() {
         {/* Footer */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>
-            Prepare for Nepal's Public Service Commission Exam
+            Specially Designed For GK section of PSC Exams
           </Text>
-          <Text style={styles.subjectCount}>9 Subjects • 100 Marks</Text>
+          <Text style={styles.subjectCount}>100 Marks</Text>
         </View>
       </View>
     </SafeAreaView>
