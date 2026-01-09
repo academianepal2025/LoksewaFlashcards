@@ -782,6 +782,104 @@ export default function AdminCMSScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Mock Test Import Modal */}
+      <Modal
+        visible={showMockTestModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowMockTestModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Import Mock Test</Text>
+              <TouchableOpacity onPress={() => setShowMockTestModal(false)}>
+                <Feather name="x" size={24} color={COLORS.text} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.modalScroll}>
+              <Text style={styles.importHelp}>
+                Paste questions in text format. Each question should have:{'\n'}
+                • Question number and text{'\n'}
+                • Options A), B), C), D){'\n'}
+                • Answer: A/B/C/D{'\n'}
+                • Explanation (optional)
+              </Text>
+
+              <Text style={styles.importExample}>
+                Example format:{'\n'}
+{`1. What is the capital of Nepal?
+A) Pokhara
+B) Kathmandu
+C) Biratnagar
+D) Lalitpur
+Answer: B
+Explanation: Kathmandu is the capital city.
+
+2. Who wrote the national anthem?
+A) BP Koirala
+B) Pradeep Nepal
+C) Byakul Maila
+D) Laxmi Prasad Devkota
+Answer: C`}
+              </Text>
+
+              <Text style={styles.inputLabel}>Test Name *</Text>
+              <TextInput
+                style={styles.input}
+                value={mockTestName}
+                onChangeText={setMockTestName}
+                placeholder="e.g., Loksewa Mock Test 1"
+              />
+
+              <Text style={styles.inputLabel}>Subject (Optional)</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.subjectPicker}>
+                {subjects.map((s) => (
+                  <TouchableOpacity
+                    key={s.id}
+                    style={[
+                      styles.subjectPickerItem,
+                      mockTestSubject === s.id && styles.subjectPickerItemSelected,
+                    ]}
+                    onPress={() => setMockTestSubject(s.id)}
+                  >
+                    <Text style={[
+                      styles.subjectPickerText,
+                      mockTestSubject === s.id && styles.subjectPickerTextSelected,
+                    ]}>
+                      {s.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              <Text style={styles.inputLabel}>Questions (paste TXT content) *</Text>
+              <TextInput
+                style={[styles.input, styles.importInput]}
+                value={mockTestContent}
+                onChangeText={setMockTestContent}
+                placeholder="Paste questions here..."
+                multiline
+                textAlignVertical="top"
+              />
+
+              <TouchableOpacity
+                style={styles.submitButton}
+                onPress={handleImportMockTest}
+                disabled={importingMockTest}
+              >
+                {importingMockTest ? (
+                  <ActivityIndicator color={COLORS.white} />
+                ) : (
+                  <Text style={styles.submitButtonText}>Import Mock Test</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
