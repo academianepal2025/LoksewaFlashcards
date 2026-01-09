@@ -51,7 +51,7 @@ class AdminAPITester:
         """Create admin user and session directly in database"""
         print(f"\n🔧 Creating admin user and session for {self.admin_email}...")
         
-        if not self.db:
+        if self.db is None:
             print("❌ No database connection")
             return False
         
