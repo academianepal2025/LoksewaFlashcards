@@ -783,6 +783,239 @@ async def reject_payment(receipt_id: str, request: Request, reason: str = "Inval
     
     return {"success": True, "message": f"Payment rejected for {receipt['email']}"}
 
+# ==================== ADMIN CMS ENDPOINTS ====================
+
+class QuestionInput(BaseModel):
+    subject_id: str
+    subtopic: str
+    question: str
+    options: List[str]
+    correct_answer: int
+    explanation: str
+    difficulty: str = "medium"
+
+class BulkQuestionsInput(BaseModel):
+    questions: List[QuestionInput]
+
+class FlashcardInput(BaseModel):
+    subject_id: str
+    subtopic: str
+    front: str  # Question text
+    back: str   # Answer/explanation
+    difficulty: str = "medium"
+
+class BulkFlashcardsInput(BaseModel):
+    flashcards: List[FlashcardInput]
+
+@api_router.get("/admin/questions")
+async def admin_get_questions(request: Request, subject_id: Optional[str] = None, limit: int = 100):
+    """Get all questions for admin (Admin only)"""
+    await verify_admin(request)
+    
+    query = {}
+    if subject_id:
+        query["subject_id"] = subject_id
+    
+    questions = await db.questions.find(query).to_list(limit)
+    return serialize_doc(questions)
+
+@api_router.get("/admin/questions/count")
+async def admin_get_questions_count(request: Request):
+    """Get question count per subject (Admin only)"""
+    await verify_admin(request)
+    
+    counts = {}
+    for subj in SUBJECTS_DATA:
+        count = await db.questions.count_documents({"subject_id": subj["id"]})
+        counts[subj["id"]] = {
+            "name": subj["name"],
+            "count": count
+        }
+    
+    total = await db.questions.count_documents({})
+    return {"subjects": counts, "total": total}
+
+@api_router.post("/admin/questions/add")
+async def admin_add_question(request: Request, question_data: QuestionInput):
+    """Add a single question (Admin only)"""
+    admin_user = await verify_admin(request)
+    
+    # Validate subject exists
+    if question_data.subject_id not in [s["id"] for s in SUBJECTS_DATA]:
+        raise HTTPException(status_code=400, detail="Invalid subject_id")
+    
+    # Validate correct_answer is within options range
+    if question_data.correct_answer < 0 or question_data.correct_answer >= len(question_data.options):
+        raise HTTPException(status_code=400, detail="correct_answer must be a valid index of options")
+    
+    question_id = str(uuid.uuid4())
+    question_doc = {
+        "id": question_id,
+        "subject_id": question_data.subject_id,
+        "subtopic": question_data.subtopic,
+        "question": question_data.question,
+        "options": question_data.options,
+        "correct_answer": question_data.correct_answer,
+        "explanation": question_data.explanation,
+        "difficulty": question_data.difficulty,
+        "created_by": admin_user.get("email"),
+        "created_at": datetime.now(timezone.utc)
+    }
+    
+    await db.questions.insert_one(question_doc)
+    return {"success": True, "question_id": question_id}
+
+@api_router.post("/admin/questions/bulk")
+async def admin_bulk_add_questions(request: Request, data: BulkQuestionsInput):
+    """Add multiple questions at once (Admin only)"""
+    admin_user = await verify_admin(request)
+    
+    valid_subject_ids = [s["id"] for s in SUBJECTS_DATA]
+    added = 0
+    errors = []
+    
+    for idx, q in enumerate(data.questions):
+        try:
+            # Validate
+            if q.subject_id not in valid_subject_ids:
+                errors.append(f"Question {idx}: Invalid subject_id '{q.subject_id}'")
+                continue
+            
+            if q.correct_answer < 0 or q.correct_answer >= len(q.options):
+                errors.append(f"Question {idx}: Invalid correct_answer")
+                continue
+            
+            question_id = str(uuid.uuid4())
+            question_doc = {
+                "id": question_id,
+                "subject_id": q.subject_id,
+                "subtopic": q.subtopic,
+                "question": q.question,
+                "options": q.options,
+                "correct_answer": q.correct_answer,
+                "explanation": q.explanation,
+                "difficulty": q.difficulty,
+                "created_by": admin_user.get("email"),
+                "created_at": datetime.now(timezone.utc)
+            }
+            
+            await db.questions.insert_one(question_doc)
+            added += 1
+        except Exception as e:
+            errors.append(f"Question {idx}: {str(e)}")
+    
+    return {
+        "success": True,
+        "added": added,
+        "total_submitted": len(data.questions),
+        "errors": errors if errors else None
+    }
+
+@api_router.post("/admin/questions/import-json")
+async def admin_import_questions_json(request: Request):
+    """Import questions from JSON body (Admin only)"""
+    admin_user = await verify_admin(request)
+    
+    body = await request.json()
+    questions_data = body.get("questions", [])
+    
+    if not questions_data:
+        raise HTTPException(status_code=400, detail="No questions provided")
+    
+    valid_subject_ids = [s["id"] for s in SUBJECTS_DATA]
+    added = 0
+    errors = []
+    
+    for idx, q in enumerate(questions_data):
+        try:
+            subject_id = q.get("subject_id")
+            if subject_id not in valid_subject_ids:
+                errors.append(f"Question {idx}: Invalid subject_id '{subject_id}'")
+                continue
+            
+            options = q.get("options", [])
+            correct_answer = q.get("correct_answer", 0)
+            
+            if correct_answer < 0 or correct_answer >= len(options):
+                errors.append(f"Question {idx}: Invalid correct_answer")
+                continue
+            
+            question_id = str(uuid.uuid4())
+            question_doc = {
+                "id": question_id,
+                "subject_id": subject_id,
+                "subtopic": q.get("subtopic", "General"),
+                "question": q.get("question", ""),
+                "options": options,
+                "correct_answer": correct_answer,
+                "explanation": q.get("explanation", ""),
+                "difficulty": q.get("difficulty", "medium"),
+                "created_by": admin_user.get("email"),
+                "created_at": datetime.now(timezone.utc)
+            }
+            
+            await db.questions.insert_one(question_doc)
+            added += 1
+        except Exception as e:
+            errors.append(f"Question {idx}: {str(e)}")
+    
+    return {
+        "success": True,
+        "added": added,
+        "total_submitted": len(questions_data),
+        "errors": errors if errors else None
+    }
+
+@api_router.delete("/admin/questions/{question_id}")
+async def admin_delete_question(question_id: str, request: Request):
+    """Delete a question (Admin only)"""
+    await verify_admin(request)
+    
+    result = await db.questions.delete_one({"id": question_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Question not found")
+    
+    return {"success": True, "message": "Question deleted"}
+
+@api_router.put("/admin/questions/{question_id}")
+async def admin_update_question(question_id: str, request: Request, question_data: QuestionInput):
+    """Update a question (Admin only)"""
+    admin_user = await verify_admin(request)
+    
+    existing = await db.questions.find_one({"id": question_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Question not found")
+    
+    update_doc = {
+        "subject_id": question_data.subject_id,
+        "subtopic": question_data.subtopic,
+        "question": question_data.question,
+        "options": question_data.options,
+        "correct_answer": question_data.correct_answer,
+        "explanation": question_data.explanation,
+        "difficulty": question_data.difficulty,
+        "updated_by": admin_user.get("email"),
+        "updated_at": datetime.now(timezone.utc)
+    }
+    
+    await db.questions.update_one({"id": question_id}, {"$set": update_doc})
+    return {"success": True, "message": "Question updated"}
+
+@api_router.get("/admin/subjects")
+async def admin_get_subjects(request: Request):
+    """Get all subjects with question counts (Admin only)"""
+    await verify_admin(request)
+    
+    subjects_with_counts = []
+    for subj in SUBJECTS_DATA:
+        count = await db.questions.count_documents({"subject_id": subj["id"]})
+        subjects_with_counts.append({
+            **subj,
+            "question_count": count
+        })
+    
+    return subjects_with_counts
+
 # Subjects endpoints
 @api_router.get("/subjects", response_model=List[Subject])
 async def get_subjects():
