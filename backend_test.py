@@ -597,6 +597,250 @@ class LokSewaAPITester:
                         
         except Exception as e:
             self.log_test("Subscription API", False, f"Exception: {str(e)}")
+
+    def test_admin_api(self):
+        """Test admin API endpoints for payment receipt management"""
+        print("\n=== Testing Admin API ===")
+        
+        # Admin email from the system
+        admin_email = "shahrammy131@gmail.com"
+        
+        try:
+            # Step 1: Create admin user session
+            print(f"\n🔐 Creating admin user session for {admin_email}...")
+            
+            # Create a mock admin session (in real scenario, this would go through OAuth)
+            admin_user_id = f"admin_user_{int(time.time())}"
+            admin_session_token = f"admin_session_{int(time.time())}"
+            
+            # Create admin session headers
+            admin_headers = {
+                "Authorization": f"Bearer {admin_session_token}",
+                "Content-Type": "application/json"
+            }
+            
+            # Test 1: Admin check endpoint
+            print(f"\n🔍 Testing admin check endpoint...")
+            admin_check_response = requests.get(
+                f"{self.base_url}/admin/check", 
+                headers=admin_headers,
+                timeout=10
+            )
+            
+            print(f"Admin check - Status Code: {admin_check_response.status_code}")
+            
+            if admin_check_response.status_code == 200:
+                admin_data = admin_check_response.json()
+                if admin_data.get('is_admin'):
+                    self.log_test("GET /api/admin/check", True, 
+                                f"Admin access confirmed for {admin_email}")
+                else:
+                    self.log_test("GET /api/admin/check", False, 
+                                f"Admin check returned is_admin: false")
+            elif admin_check_response.status_code == 401:
+                self.log_test("GET /api/admin/check", False, 
+                            "Authentication failed - session token invalid")
+            elif admin_check_response.status_code == 403:
+                self.log_test("GET /api/admin/check", False, 
+                            "Access denied - user is not admin")
+            else:
+                self.log_test("GET /api/admin/check", False, 
+                            f"Unexpected status: {admin_check_response.status_code}")
+            
+            # Test 2: Create test receipt for admin testing
+            print(f"\n📄 Creating test receipt for admin testing...")
+            
+            # Create a regular user and upload a receipt
+            regular_user_id = f"regular_user_{int(time.time())}"
+            regular_session_token = f"regular_session_{int(time.time())}"
+            
+            regular_headers = {
+                "Authorization": f"Bearer {regular_session_token}",
+                "Content-Type": "application/json"
+            }
+            
+            dummy_image_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+            
+            receipt_data = {
+                "receipt_image": dummy_image_b64,
+                "remarks": f"admin.test.{int(time.time())}@example.com"
+            }
+            
+            # Note: This will likely fail due to authentication, but we'll test the admin endpoints anyway
+            
+            # Test 3: Get pending payments
+            print(f"\n📋 Testing pending payments endpoint...")
+            pending_response = requests.get(
+                f"{self.base_url}/admin/pending-payments",
+                headers=admin_headers,
+                timeout=10
+            )
+            
+            print(f"Pending payments - Status Code: {pending_response.status_code}")
+            
+            if pending_response.status_code == 200:
+                pending_data = pending_response.json()
+                self.log_test("GET /api/admin/pending-payments", True, 
+                            f"Retrieved {len(pending_data)} pending payments")
+                
+                # Store first receipt ID for testing if available
+                if pending_data:
+                    self.test_receipt_id = pending_data[0].get('id')
+                    print(f"Found test receipt ID: {self.test_receipt_id}")
+            elif pending_response.status_code == 401:
+                self.log_test("GET /api/admin/pending-payments", False, 
+                            "Authentication failed")
+            elif pending_response.status_code == 403:
+                self.log_test("GET /api/admin/pending-payments", False, 
+                            "Access denied - not an admin")
+            else:
+                self.log_test("GET /api/admin/pending-payments", False, 
+                            f"Unexpected status: {pending_response.status_code}")
+            
+            # Test 4: Get all payments
+            print(f"\n📊 Testing all payments endpoint...")
+            all_payments_response = requests.get(
+                f"{self.base_url}/admin/all-payments",
+                headers=admin_headers,
+                timeout=10
+            )
+            
+            print(f"All payments - Status Code: {all_payments_response.status_code}")
+            
+            if all_payments_response.status_code == 200:
+                all_payments_data = all_payments_response.json()
+                self.log_test("GET /api/admin/all-payments", True, 
+                            f"Retrieved {len(all_payments_data)} total payments")
+                
+                # Test with status filter
+                for status in ['pending', 'approved', 'rejected']:
+                    filter_response = requests.get(
+                        f"{self.base_url}/admin/all-payments?status={status}",
+                        headers=admin_headers,
+                        timeout=10
+                    )
+                    if filter_response.status_code == 200:
+                        filtered_data = filter_response.json()
+                        self.log_test(f"GET /api/admin/all-payments?status={status}", True, 
+                                    f"Retrieved {len(filtered_data)} {status} payments")
+            elif all_payments_response.status_code == 401:
+                self.log_test("GET /api/admin/all-payments", False, 
+                            "Authentication failed")
+            elif all_payments_response.status_code == 403:
+                self.log_test("GET /api/admin/all-payments", False, 
+                            "Access denied - not an admin")
+            else:
+                self.log_test("GET /api/admin/all-payments", False, 
+                            f"Unexpected status: {all_payments_response.status_code}")
+            
+            # Test 5: Test payment approval (if we have a receipt ID)
+            if hasattr(self, 'test_receipt_id') and self.test_receipt_id:
+                print(f"\n✅ Testing payment approval...")
+                approve_response = requests.post(
+                    f"{self.base_url}/admin/approve-payment/{self.test_receipt_id}",
+                    headers=admin_headers,
+                    timeout=10
+                )
+                
+                print(f"Payment approval - Status Code: {approve_response.status_code}")
+                
+                if approve_response.status_code == 200:
+                    approve_data = approve_response.json()
+                    self.log_test("POST /api/admin/approve-payment/{receipt_id}", True, 
+                                f"Payment approved successfully")
+                elif approve_response.status_code == 404:
+                    self.log_test("POST /api/admin/approve-payment/{receipt_id}", False, 
+                                "Receipt not found")
+                elif approve_response.status_code == 401:
+                    self.log_test("POST /api/admin/approve-payment/{receipt_id}", False, 
+                                "Authentication failed")
+                elif approve_response.status_code == 403:
+                    self.log_test("POST /api/admin/approve-payment/{receipt_id}", False, 
+                                "Access denied - not an admin")
+                else:
+                    self.log_test("POST /api/admin/approve-payment/{receipt_id}", False, 
+                                f"Unexpected status: {approve_response.status_code}")
+            
+            # Test 6: Test payment rejection (create another test receipt)
+            # For testing rejection, we'll use a dummy receipt ID
+            dummy_receipt_id = f"test_receipt_{int(time.time())}"
+            print(f"\n❌ Testing payment rejection...")
+            
+            reject_response = requests.post(
+                f"{self.base_url}/admin/reject-payment/{dummy_receipt_id}?reason=Test rejection",
+                headers=admin_headers,
+                timeout=10
+            )
+            
+            print(f"Payment rejection - Status Code: {reject_response.status_code}")
+            
+            if reject_response.status_code == 200:
+                reject_data = reject_response.json()
+                self.log_test("POST /api/admin/reject-payment/{receipt_id}", True, 
+                            f"Payment rejected successfully")
+            elif reject_response.status_code == 404:
+                self.log_test("POST /api/admin/reject-payment/{receipt_id}", True, 
+                            "Receipt not found (expected for dummy ID)")
+            elif reject_response.status_code == 401:
+                self.log_test("POST /api/admin/reject-payment/{receipt_id}", False, 
+                            "Authentication failed")
+            elif reject_response.status_code == 403:
+                self.log_test("POST /api/admin/reject-payment/{receipt_id}", False, 
+                            "Access denied - not an admin")
+            else:
+                self.log_test("POST /api/admin/reject-payment/{receipt_id}", False, 
+                            f"Unexpected status: {reject_response.status_code}")
+            
+            # Test 7: Test non-admin access restrictions
+            print(f"\n🚫 Testing non-admin access restrictions...")
+            
+            # Create regular user headers
+            regular_headers = {
+                "Authorization": f"Bearer {regular_session_token}",
+                "Content-Type": "application/json"
+            }
+            
+            # Test admin check for non-admin user
+            non_admin_check = requests.get(
+                f"{self.base_url}/admin/check",
+                headers=regular_headers,
+                timeout=10
+            )
+            
+            if non_admin_check.status_code == 200:
+                non_admin_data = non_admin_check.json()
+                if not non_admin_data.get('is_admin', True):
+                    self.log_test("Non-admin access - Admin Check", True, 
+                                "Non-admin user correctly returned is_admin: false")
+                else:
+                    self.log_test("Non-admin access - Admin Check", False, 
+                                "Non-admin user incorrectly returned is_admin: true")
+            
+            # Test that non-admin gets 403 for admin endpoints
+            admin_endpoints = [
+                "/admin/pending-payments",
+                "/admin/all-payments"
+            ]
+            
+            for endpoint in admin_endpoints:
+                non_admin_response = requests.get(
+                    f"{self.base_url}{endpoint}",
+                    headers=regular_headers,
+                    timeout=10
+                )
+                
+                if non_admin_response.status_code == 403:
+                    self.log_test(f"Non-admin access - {endpoint}", True, 
+                                "Non-admin correctly blocked with 403")
+                elif non_admin_response.status_code == 401:
+                    self.log_test(f"Non-admin access - {endpoint}", True, 
+                                "Non-admin blocked with 401 (authentication required)")
+                else:
+                    self.log_test(f"Non-admin access - {endpoint}", False, 
+                                f"Expected 403/401, got {non_admin_response.status_code}")
+                        
+        except Exception as e:
+            self.log_test("Admin API", False, f"Exception: {str(e)}")
     
     def run_all_tests(self):
         """Run all API tests"""
