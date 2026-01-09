@@ -532,6 +532,56 @@ export default function AdminCMSScreen() {
 
         <View style={{ height: 40 }} />
       </ScrollView>
+          </>
+        ) : (
+          <>
+            {/* Mock Tests Tab Content */}
+            <View style={styles.actionButtons}>
+              <TouchableOpacity 
+                style={[styles.actionButton, { backgroundColor: COLORS.secondary }]} 
+                onPress={() => setShowMockTestModal(true)}
+              >
+                <Feather name="upload" size={20} color={COLORS.white} />
+                <Text style={styles.actionButtonText}>Import Mock Test</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.sectionTitle}>Mock Test Sets ({mockTestSets.length})</Text>
+            
+            {mockTestSets.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <Feather name="file-text" size={48} color={COLORS.textSecondary} />
+                <Text style={styles.emptyText}>No mock tests uploaded yet</Text>
+                <Text style={styles.emptySubtext}>
+                  Tap "Import Mock Test" to add a new test
+                </Text>
+              </View>
+            ) : (
+              mockTestSets.map((testSet) => (
+                <View key={testSet.id} style={styles.mockTestCard}>
+                  <View style={styles.mockTestHeader}>
+                    <Feather name="file-text" size={24} color={COLORS.primary} />
+                    <View style={styles.mockTestInfo}>
+                      <Text style={styles.mockTestName}>{testSet.name}</Text>
+                      <Text style={styles.mockTestMeta}>
+                        {testSet.question_count} questions • {new Date(testSet.created_at).toLocaleDateString()}
+                      </Text>
+                    </View>
+                    <TouchableOpacity 
+                      style={styles.deleteButton}
+                      onPress={() => handleDeleteMockTestSet(testSet)}
+                    >
+                      <Feather name="trash-2" size={18} color={COLORS.error} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))
+            )}
+
+            <View style={{ height: 40 }} />
+          </>
+        )}
+      </ScrollView>
 
       {/* Add Question Modal */}
       <Modal
