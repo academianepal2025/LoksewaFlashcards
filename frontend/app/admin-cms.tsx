@@ -447,88 +447,89 @@ export default function AdminCMSScreen() {
 
         {activeTab === 'questions' ? (
           <>
-        <View style={styles.actionButtons}>
-          <TouchableOpacity style={styles.actionButton} onPress={openAddModal}>
-            <Feather name="plus" size={20} color={COLORS.white} />
-            <Text style={styles.actionButtonText}>Add Question</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.actionButton, styles.importButton]} 
-            onPress={() => setShowImportModal(true)}
-          >
-            <Feather name="upload" size={20} color={COLORS.white} />
-            <Text style={styles.actionButtonText}>Import JSON</Text>
-          </TouchableOpacity>
-        </View>
+            {/* Action Buttons for Questions Tab */}
+            <View style={styles.actionButtons}>
+              <TouchableOpacity style={styles.actionButton} onPress={openAddModal}>
+                <Feather name="plus" size={20} color={COLORS.white} />
+                <Text style={styles.actionButtonText}>Add Question</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.actionButton, styles.importButton]} 
+                onPress={() => setShowImportModal(true)}
+              >
+                <Feather name="upload" size={20} color={COLORS.white} />
+                <Text style={styles.actionButtonText}>Import JSON</Text>
+              </TouchableOpacity>
+            </View>
 
-        {/* Subjects List */}
-        <Text style={styles.sectionTitle}>Subjects</Text>
-        <View style={styles.subjectsGrid}>
-          {subjects.map((subject) => (
-            <TouchableOpacity
-              key={subject.id}
-              style={[
-                styles.subjectCard,
-                selectedSubject === subject.id && styles.subjectCardSelected,
-              ]}
-              onPress={() => setSelectedSubject(selectedSubject === subject.id ? null : subject.id)}
-            >
-              <Text style={[
-                styles.subjectName,
-                selectedSubject === subject.id && styles.subjectNameSelected,
-              ]}>
-                {subject.name}
-              </Text>
-              <Text style={[
-                styles.subjectCount,
-                selectedSubject === subject.id && styles.subjectCountSelected,
-              ]}>
-                {subject.question_count} questions
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+            {/* Subjects List */}
+            <Text style={styles.sectionTitle}>Subjects</Text>
+            <View style={styles.subjectsGrid}>
+              {subjects.map((subject) => (
+                <TouchableOpacity
+                  key={subject.id}
+                  style={[
+                    styles.subjectCard,
+                    selectedSubject === subject.id && styles.subjectCardSelected,
+                  ]}
+                  onPress={() => setSelectedSubject(selectedSubject === subject.id ? null : subject.id)}
+                >
+                  <Text style={[
+                    styles.subjectName,
+                    selectedSubject === subject.id && styles.subjectNameSelected,
+                  ]}>
+                    {subject.name}
+                  </Text>
+                  <Text style={[
+                    styles.subjectCount,
+                    selectedSubject === subject.id && styles.subjectCountSelected,
+                  ]}>
+                    {subject.question_count} questions
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
 
-        {/* Questions List */}
-        {selectedSubject && (
-          <>
-            <Text style={styles.sectionTitle}>
-              Questions ({questions.length})
-            </Text>
-            {questionsLoading ? (
-              <ActivityIndicator size="small" color={COLORS.primary} style={{ marginVertical: 20 }} />
-            ) : questions.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Text style={styles.emptyText}>No questions in this subject</Text>
-              </View>
-            ) : (
-              questions.map((q, idx) => (
-                <View key={q.id} style={styles.questionCard}>
-                  <View style={styles.questionHeader}>
-                    <Text style={styles.questionNumber}>Q{idx + 1}</Text>
-                    <View style={[styles.difficultyBadge, { backgroundColor: q.difficulty === 'hard' ? COLORS.error + '20' : q.difficulty === 'easy' ? COLORS.success + '20' : COLORS.warning + '20' }]}>
-                      <Text style={[styles.difficultyText, { color: q.difficulty === 'hard' ? COLORS.error : q.difficulty === 'easy' ? COLORS.success : COLORS.warning }]}>
-                        {q.difficulty}
+            {/* Questions List - Only shown when a subject is selected */}
+            {selectedSubject && (
+              <>
+                <Text style={styles.sectionTitle}>
+                  Questions ({questions.length})
+                </Text>
+                {questionsLoading ? (
+                  <ActivityIndicator size="small" color={COLORS.primary} style={{ marginVertical: 20 }} />
+                ) : questions.length === 0 ? (
+                  <View style={styles.emptyContainer}>
+                    <Text style={styles.emptyText}>No questions in this subject</Text>
+                  </View>
+                ) : (
+                  questions.map((q, idx) => (
+                    <View key={q.id} style={styles.questionCard}>
+                      <View style={styles.questionHeader}>
+                        <Text style={styles.questionNumber}>Q{idx + 1}</Text>
+                        <View style={[styles.difficultyBadge, { backgroundColor: q.difficulty === 'hard' ? COLORS.error + '20' : q.difficulty === 'easy' ? COLORS.success + '20' : COLORS.warning + '20' }]}>
+                          <Text style={[styles.difficultyText, { color: q.difficulty === 'hard' ? COLORS.error : q.difficulty === 'easy' ? COLORS.success : COLORS.warning }]}>
+                            {q.difficulty}
+                          </Text>
+                        </View>
+                        <TouchableOpacity 
+                          style={styles.deleteButton}
+                          onPress={() => handleDeleteQuestion(q.id, q.question)}
+                        >
+                          <Feather name="trash-2" size={16} color={COLORS.error} />
+                        </TouchableOpacity>
+                      </View>
+                      <Text style={styles.questionText} numberOfLines={2}>
+                        {q.question}
+                      </Text>
+                      <Text style={styles.subtopicText}>
+                        Subtopic: {q.subtopic}
                       </Text>
                     </View>
-                    <TouchableOpacity 
-                      style={styles.deleteButton}
-                      onPress={() => handleDeleteQuestion(q.id, q.question)}
-                    >
-                      <Feather name="trash-2" size={16} color={COLORS.error} />
-                    </TouchableOpacity>
-                  </View>
-                  <Text style={styles.questionText} numberOfLines={2}>
-                    {q.question}
-                  </Text>
-                  <Text style={styles.subtopicText}>
-                    Subtopic: {q.subtopic}
-                  </Text>
-                </View>
-              ))
+                  ))
+                )}
+              </>
             )}
-          </>
-        )}
           </>
         ) : (
           <>
@@ -574,10 +575,10 @@ export default function AdminCMSScreen() {
                 </View>
               ))
             )}
-
-            <View style={{ height: 40 }} />
           </>
         )}
+
+        <View style={{ height: 40 }} />
       </ScrollView>
 
       {/* Add Question Modal */}
