@@ -269,6 +269,21 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* Admin Section - Only shown to admin users */}
+        {isAdmin && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Admin</Text>
+            <View style={styles.menuCard}>
+              <MenuItem
+                icon="shield"
+                title="Payment Receipts"
+                subtitle="Review and approve payments"
+                onPress={() => router.push('/admin')}
+              />
+            </View>
+          </View>
+        )}
+
         {/* App Info */}
         <View style={styles.appInfo}>
           <Text style={styles.appName}>LokSewa Flashcards</Text>
