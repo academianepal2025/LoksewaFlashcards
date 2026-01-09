@@ -100,6 +100,43 @@ export const adminApi = {
     api.post(`/admin/approve-payment/${receiptId}`),
   rejectPayment: (receiptId: string, reason: string = 'Invalid receipt') => 
     api.post(`/admin/reject-payment/${receiptId}`, null, { params: { reason } }),
+  
+  // CMS endpoints
+  getSubjects: () => api.get('/admin/subjects'),
+  getQuestions: (subjectId?: string) => 
+    api.get('/admin/questions', { params: subjectId ? { subject_id: subjectId } : {} }),
+  getQuestionsCount: () => api.get('/admin/questions/count'),
+  addQuestion: (question: {
+    subject_id: string;
+    subtopic: string;
+    question: string;
+    options: string[];
+    correct_answer: number;
+    explanation: string;
+    difficulty?: string;
+  }) => api.post('/admin/questions/add', question),
+  bulkAddQuestions: (questions: Array<{
+    subject_id: string;
+    subtopic: string;
+    question: string;
+    options: string[];
+    correct_answer: number;
+    explanation: string;
+    difficulty?: string;
+  }>) => api.post('/admin/questions/bulk', { questions }),
+  importQuestionsJson: (questions: any[]) => 
+    api.post('/admin/questions/import-json', { questions }),
+  deleteQuestion: (questionId: string) => 
+    api.delete(`/admin/questions/${questionId}`),
+  updateQuestion: (questionId: string, question: {
+    subject_id: string;
+    subtopic: string;
+    question: string;
+    options: string[];
+    correct_answer: number;
+    explanation: string;
+    difficulty?: string;
+  }) => api.put(`/admin/questions/${questionId}`, question),
 };
 
 export default api;
