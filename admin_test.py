@@ -462,7 +462,7 @@ class AdminAPITester:
         """Clean up test data"""
         print("\n🧹 Cleaning up test data...")
         
-        if self.db:
+        if self.db is not None:
             try:
                 # Remove test users
                 if self.admin_user_id:
