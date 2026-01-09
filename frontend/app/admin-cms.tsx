@@ -528,11 +528,6 @@ export default function AdminCMSScreen() {
               ))
             )}
           </>
-        )}
-
-        <View style={{ height: 40 }} />
-      </ScrollView>
-          </>
         ) : (
           <>
             {/* Mock Tests Tab Content */}
