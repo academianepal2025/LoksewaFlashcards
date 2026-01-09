@@ -642,26 +642,93 @@ async def get_receipt_status(user_id: str):
     }
 
 # Admin endpoints for payment verification
-ADMIN_SECRET = os.environ.get("ADMIN_SECRET", "loksewa_admin_2024")
+# Admin access is based on email whitelist - uses the session token for authentication
+
+async def verify_admin(request: Request) -> dict:
+    """Verify if the requesting user is an admin"""
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Missing or invalid authorization header")
+    
+    session_token = auth_header.replace("Bearer ", "")
+    
+    # Check session
+    session = await db.user_sessions.find_one({"session_token": session_token})
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid session token")
+    
+    # Check if session is expired
+    if session["expires_at"].replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        raise HTTPException(status_code=401, detail="Session expired")
+    
+    # Get user
+    user = await db.users.find_one({"user_id": session["user_id"]})
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    
+    # Check if user is admin
+    if user.get("email") not in ADMIN_EMAILS:
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    return user
+
+@api_router.get("/admin/check")
+async def check_admin_access(request: Request):
+    """Check if the current user has admin access"""
+    try:
+        user = await verify_admin(request)
+        return {"is_admin": True, "email": user.get("email")}
+    except HTTPException as e:
+        if e.status_code == 403:
+            return {"is_admin": False, "error": "Not an admin"}
+        raise e
 
 @api_router.get("/admin/pending-payments")
-async def get_pending_payments(admin_key: str):
+async def get_pending_payments(request: Request):
     """Get all pending payment receipts (Admin only)"""
-    if admin_key != ADMIN_SECRET:
-        raise HTTPException(status_code=403, detail="Invalid admin key")
+    await verify_admin(request)
     
     receipts = await db.payment_receipts.find(
         {"status": "pending"},
         {"_id": 0}
-    ).to_list(100)
+    ).sort("submitted_at", -1).to_list(100)
+    
+    # Add user info to each receipt
+    for receipt in receipts:
+        user = await db.users.find_one({"user_id": receipt["user_id"]})
+        if user:
+            receipt["user_name"] = user.get("name", "Unknown")
+            receipt["user_picture"] = user.get("picture")
+    
+    return receipts
+
+@api_router.get("/admin/all-payments")
+async def get_all_payments(request: Request, status: Optional[str] = None):
+    """Get all payment receipts with optional status filter (Admin only)"""
+    await verify_admin(request)
+    
+    query = {}
+    if status:
+        query["status"] = status
+    
+    receipts = await db.payment_receipts.find(
+        query,
+        {"_id": 0}
+    ).sort("submitted_at", -1).to_list(200)
+    
+    # Add user info to each receipt
+    for receipt in receipts:
+        user = await db.users.find_one({"user_id": receipt["user_id"]})
+        if user:
+            receipt["user_name"] = user.get("name", "Unknown")
+            receipt["user_picture"] = user.get("picture")
     
     return receipts
 
 @api_router.post("/admin/approve-payment/{receipt_id}")
-async def approve_payment(receipt_id: str, admin_key: str):
+async def approve_payment(receipt_id: str, request: Request):
     """Approve a payment receipt (Admin only)"""
-    if admin_key != ADMIN_SECRET:
-        raise HTTPException(status_code=403, detail="Invalid admin key")
+    admin_user = await verify_admin(request)
     
     receipt = await db.payment_receipts.find_one({"id": receipt_id})
     if not receipt:
@@ -673,7 +740,7 @@ async def approve_payment(receipt_id: str, admin_key: str):
         {"$set": {
             "status": "approved",
             "reviewed_at": datetime.now(timezone.utc),
-            "reviewed_by": "admin"
+            "reviewed_by": admin_user.get("email")
         }}
     )
     
@@ -689,10 +756,9 @@ async def approve_payment(receipt_id: str, admin_key: str):
     return {"success": True, "message": f"Premium activated for {receipt['email']}"}
 
 @api_router.post("/admin/reject-payment/{receipt_id}")
-async def reject_payment(receipt_id: str, admin_key: str, reason: str = "Invalid receipt"):
+async def reject_payment(receipt_id: str, request: Request, reason: str = "Invalid receipt"):
     """Reject a payment receipt (Admin only)"""
-    if admin_key != ADMIN_SECRET:
-        raise HTTPException(status_code=403, detail="Invalid admin key")
+    admin_user = await verify_admin(request)
     
     receipt = await db.payment_receipts.find_one({"id": receipt_id})
     if not receipt:
@@ -704,7 +770,7 @@ async def reject_payment(receipt_id: str, admin_key: str, reason: str = "Invalid
         {"$set": {
             "status": "rejected",
             "reviewed_at": datetime.now(timezone.utc),
-            "reviewed_by": "admin",
+            "reviewed_by": admin_user.get("email"),
             "rejection_reason": reason
         }}
     )
