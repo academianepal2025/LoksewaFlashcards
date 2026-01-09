@@ -868,6 +868,7 @@ class LokSewaAPITester:
         self.test_quiz_api()
         self.test_stats_api()
         self.test_subscription_api()
+        self.test_admin_api()  # Add admin API tests
         
         # Summary
         print("\n" + "=" * 60)
