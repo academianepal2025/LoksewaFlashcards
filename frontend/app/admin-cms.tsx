@@ -278,6 +278,68 @@ export default function AdminCMSScreen() {
     );
   };
 
+  const handleImportMockTest = async () => {
+    if (!mockTestName.trim()) {
+      Alert.alert('Error', 'Please enter a test name');
+      return;
+    }
+    if (!mockTestContent.trim()) {
+      Alert.alert('Error', 'Please paste the test content');
+      return;
+    }
+
+    setImportingMockTest(true);
+    try {
+      const response = await adminApi.importMockTestFromText(
+        mockTestContent,
+        mockTestName,
+        mockTestSubject
+      );
+
+      Alert.alert(
+        'Import Complete',
+        `Test "${mockTestName}" created with ${response.data.questions_added} questions${response.data.errors?.length ? `\n\nErrors: ${response.data.errors.slice(0, 3).join('\n')}` : ''}`
+      );
+
+      setShowMockTestModal(false);
+      setMockTestName('');
+      setMockTestContent('');
+      
+      // Refresh
+      await fetchSubjects();
+      await fetchMockTestSets();
+    } catch (error: any) {
+      const message = error.response?.data?.detail || error.message || 'Failed to import mock test';
+      Alert.alert('Error', message);
+    } finally {
+      setImportingMockTest(false);
+    }
+  };
+
+  const handleDeleteMockTestSet = (testSet: MockTestSet) => {
+    Alert.alert(
+      'Delete Mock Test',
+      `Are you sure you want to delete "${testSet.name}" and all its ${testSet.question_count} questions?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await adminApi.deleteMockTestSet(testSet.id);
+              Alert.alert('Success', 'Mock test deleted');
+              await fetchMockTestSets();
+              await fetchSubjects();
+            } catch (error) {
+              Alert.alert('Error', 'Failed to delete mock test');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const openAddModal = () => {
     setNewQuestion({
       subject_id: selectedSubject || '',
