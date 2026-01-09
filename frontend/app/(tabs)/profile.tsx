@@ -280,6 +280,12 @@ export default function ProfileScreen() {
                 subtitle="Review and approve payments"
                 onPress={() => router.push('/admin')}
               />
+              <MenuItem
+                icon="database"
+                title="Content Manager"
+                subtitle="Add/edit questions and flashcards"
+                onPress={() => router.push('/admin-cms')}
+              />
             </View>
           </View>
         )}
