@@ -35,6 +35,9 @@ class SubscriptionStatus:
 FREE_TRIAL_DAYS = 3
 PREMIUM_PRICE = 500  # Rs. 500
 
+# Admin email whitelist
+ADMIN_EMAILS = ["shahrammy131@gmail.com"]
+
 # ==================== AUTH MODELS ====================
 
 class User(BaseModel):
