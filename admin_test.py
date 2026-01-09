@@ -157,7 +157,7 @@ class AdminAPITester:
         """Create a test payment receipt in database"""
         print(f"\n📄 Creating test payment receipt...")
         
-        if not self.db or not self.regular_user_id:
+        if self.db is None or not self.regular_user_id:
             print("❌ No database connection or regular user")
             return None
         
