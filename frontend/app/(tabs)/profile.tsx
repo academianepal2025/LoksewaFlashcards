@@ -16,6 +16,10 @@ import { COLORS, SIZES, SHADOWS } from '../../src/constants/theme';
 import { useAppStore } from '../../src/store/appStore';
 import { useAuth } from '../../src/context/AuthContext';
 import { useSubscription } from '../../src/context/SubscriptionContext';
+import { adminApi } from '../../src/services/api';
+
+// Admin email for quick check (same as backend)
+const ADMIN_EMAILS = ['shahrammy131@gmail.com'];
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -23,10 +27,15 @@ export default function ProfileScreen() {
   const { user, logout } = useAuth();
   const { isPremium, isTrialExpired, isPaymentPending, daysRemaining, hasAccess } = useSubscription();
   const [studyDays, setStudyDays] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     calculateStudyDays();
-  }, [userStats]);
+    // Check if user is admin
+    if (user?.email && ADMIN_EMAILS.includes(user.email)) {
+      setIsAdmin(true);
+    }
+  }, [userStats, user]);
 
   const calculateStudyDays = () => {
     if (userStats?.last_study_date) {
