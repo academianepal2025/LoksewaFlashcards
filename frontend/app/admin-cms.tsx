@@ -38,6 +38,16 @@ interface Question {
   difficulty: string;
 }
 
+interface MockTestSet {
+  id: string;
+  name: string;
+  subject_id?: string;
+  question_count: number;
+  created_at: string;
+}
+
+type TabType = 'questions' | 'mocktests';
+
 export default function AdminCMSScreen() {
   const router = useRouter();
   const { user } = useAuth();
@@ -45,10 +55,14 @@ export default function AdminCMSScreen() {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabType>('questions');
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [questionsLoading, setQuestionsLoading] = useState(false);
+  
+  // Mock test sets
+  const [mockTestSets, setMockTestSets] = useState<MockTestSet[]>([]);
   
   // Add question modal
   const [showAddModal, setShowAddModal] = useState(false);
@@ -67,6 +81,13 @@ export default function AdminCMSScreen() {
   const [showImportModal, setShowImportModal] = useState(false);
   const [importText, setImportText] = useState('');
   const [importingQuestions, setImportingQuestions] = useState(false);
+  
+  // Mock test import modal
+  const [showMockTestModal, setShowMockTestModal] = useState(false);
+  const [mockTestName, setMockTestName] = useState('');
+  const [mockTestSubject, setMockTestSubject] = useState('general-knowledge');
+  const [mockTestContent, setMockTestContent] = useState('');
+  const [importingMockTest, setImportingMockTest] = useState(false);
 
   useEffect(() => {
     checkAdminAccess();
