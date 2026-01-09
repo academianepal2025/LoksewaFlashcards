@@ -137,6 +137,30 @@ export const adminApi = {
     explanation: string;
     difficulty?: string;
   }) => api.put(`/admin/questions/${questionId}`, question),
+  
+  // Mock test management
+  getMockTestSets: () => api.get('/admin/mock-test-sets'),
+  createMockTestSet: (testSet: {
+    test_name: string;
+    subject_id?: string;
+    questions: Array<{
+      subject_id: string;
+      subtopic: string;
+      question: string;
+      options: string[];
+      correct_answer: number;
+      explanation: string;
+      difficulty?: string;
+    }>;
+  }) => api.post('/admin/mock-test-sets/create', testSet),
+  importMockTestFromText: (content: string, testName: string, subjectId?: string) => 
+    api.post('/admin/mock-test-sets/import-text', { 
+      content, 
+      test_name: testName, 
+      subject_id: subjectId || 'general-knowledge' 
+    }),
+  deleteMockTestSet: (testSetId: string) => 
+    api.delete(`/admin/mock-test-sets/${testSetId}`),
 };
 
 export default api;
