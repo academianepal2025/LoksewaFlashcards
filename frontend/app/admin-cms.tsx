@@ -529,7 +529,7 @@ export default function AdminCMSScreen() {
             )}
           </>
         )}
-        </>
+          </>
         ) : (
           <>
             {/* Mock Tests Tab Content */}
