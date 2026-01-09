@@ -398,6 +398,28 @@ export default function AdminCMSScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Tab Switcher */}
+      <View style={styles.tabContainer}>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'questions' && styles.tabActive]}
+          onPress={() => setActiveTab('questions')}
+        >
+          <Feather name="help-circle" size={18} color={activeTab === 'questions' ? COLORS.primary : COLORS.textSecondary} />
+          <Text style={[styles.tabText, activeTab === 'questions' && styles.tabTextActive]}>
+            Questions
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'mocktests' && styles.tabActive]}
+          onPress={() => setActiveTab('mocktests')}
+        >
+          <Feather name="file-text" size={18} color={activeTab === 'mocktests' ? COLORS.primary : COLORS.textSecondary} />
+          <Text style={[styles.tabText, activeTab === 'mocktests' && styles.tabTextActive]}>
+            Mock Tests
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       <ScrollView
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
@@ -413,12 +435,18 @@ export default function AdminCMSScreen() {
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
+            <Text style={styles.statValue}>{mockTestSets.length}</Text>
+            <Text style={styles.statLabel}>Mock Tests</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
             <Text style={styles.statValue}>{subjects.length}</Text>
             <Text style={styles.statLabel}>Subjects</Text>
           </View>
         </View>
 
-        {/* Action Buttons */}
+        {activeTab === 'questions' ? (
+          <>
         <View style={styles.actionButtons}>
           <TouchableOpacity style={styles.actionButton} onPress={openAddModal}>
             <Feather name="plus" size={20} color={COLORS.white} />
