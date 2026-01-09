@@ -90,4 +90,16 @@ export const subscriptionApi = {
   getReceiptStatus: (userId: string) => api.get(`/subscription/receipt-status/${userId}`),
 };
 
+// Admin API functions
+export const adminApi = {
+  checkAccess: () => api.get('/admin/check'),
+  getPendingPayments: () => api.get('/admin/pending-payments'),
+  getAllPayments: (status?: string) => 
+    api.get('/admin/all-payments', { params: status ? { status } : {} }),
+  approvePayment: (receiptId: string) => 
+    api.post(`/admin/approve-payment/${receiptId}`),
+  rejectPayment: (receiptId: string, reason: string = 'Invalid receipt') => 
+    api.post(`/admin/reject-payment/${receiptId}`, null, { params: { reason } }),
+};
+
 export default api;
