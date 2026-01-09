@@ -906,6 +906,36 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.text,
   },
+  tabContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: SIZES.lg,
+    marginBottom: SIZES.md,
+    gap: SIZES.sm,
+  },
+  tab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: SIZES.sm,
+    borderRadius: SIZES.radius,
+    backgroundColor: COLORS.white,
+    gap: SIZES.xs,
+    ...SHADOWS.small,
+  },
+  tabActive: {
+    backgroundColor: COLORS.primary + '15',
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+  },
+  tabText: {
+    fontSize: SIZES.sm,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  tabTextActive: {
+    color: COLORS.primary,
+  },
   accessDeniedContainer: {
     flex: 1,
     justifyContent: 'center',
