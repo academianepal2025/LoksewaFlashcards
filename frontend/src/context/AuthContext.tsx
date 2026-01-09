@@ -219,18 +219,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const token = sessionToken || await AsyncStorage.getItem('session_token');
       
       if (token) {
-        await axios.post(`${API_BASE}/api/auth/logout`, {}, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        try {
+          await axios.post(`${API_BASE}/api/auth/logout`, {}, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+        } catch (error) {
+          console.error('Logout API error:', error);
+        }
       }
     } catch (error) {
-      console.error('Logout API error:', error);
+      console.error('Logout error:', error);
     } finally {
       // Clear local state
       await AsyncStorage.removeItem('session_token');
       await AsyncStorage.removeItem('user');
       setUser(null);
       setSessionToken(null);
+      
+      // Force reload on web to ensure clean state
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.location.href = '/login';
+      }
     }
   };
 
