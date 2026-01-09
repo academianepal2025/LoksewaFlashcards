@@ -324,6 +324,66 @@ backend:
           agent: "testing"
           comment: "✅ TESTED: Receipt status endpoint working correctly. Returns has_receipt and status fields. When has_receipt=true, includes additional fields (receipt_id, submitted_at). Properly tracks receipt submission status."
 
+  - task: "GET /api/admin/check - Check admin access"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Admin check endpoint working correctly. Returns is_admin: true for shahrammy131@gmail.com and is_admin: false for non-admin users. Authentication via Bearer token working properly."
+
+  - task: "GET /api/admin/pending-payments - List pending payment receipts"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Pending payments endpoint working correctly. Returns list of pending receipts with user information. Properly restricted to admin users only (403 for non-admin)."
+
+  - task: "GET /api/admin/all-payments - List all payments with optional status filter"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: All payments endpoint working correctly. Returns all payment receipts and supports status filtering (pending, approved, rejected). Admin-only access properly enforced."
+
+  - task: "POST /api/admin/approve-payment/{receipt_id} - Approve a receipt"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Payment approval endpoint working correctly. Successfully approves receipts, updates receipt status to 'approved', activates premium subscription for user, and records admin reviewer information."
+
+  - task: "POST /api/admin/reject-payment/{receipt_id} - Reject a receipt"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Payment rejection endpoint working correctly. Successfully rejects receipts, updates receipt status to 'rejected', resets user subscription to trial_expired, and records rejection reason and admin reviewer."
+
 metadata:
   created_by: "main_agent"
   version: "1.0"
