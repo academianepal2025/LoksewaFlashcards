@@ -275,6 +275,12 @@ export default function ProfileScreen() {
             <Text style={styles.sectionTitle}>Admin</Text>
             <View style={styles.menuCard}>
               <MenuItem
+                icon="users"
+                title="User Management"
+                subtitle="View and manage all users"
+                onPress={() => router.push('/admin-users')}
+              />
+              <MenuItem
                 icon="shield"
                 title="Payment Receipts"
                 subtitle="Review and approve payments"
