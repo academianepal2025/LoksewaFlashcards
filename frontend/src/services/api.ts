@@ -101,6 +101,16 @@ export const adminApi = {
   rejectPayment: (receiptId: string, reason: string = 'Invalid receipt') => 
     api.post(`/admin/reject-payment/${receiptId}`, null, { params: { reason } }),
   
+  // Dashboard stats
+  getDashboardStats: () => api.get('/admin/stats'),
+  
+  // User management
+  getAllUsers: () => api.get('/admin/users'),
+  getUserDetails: (userId: string) => api.get(`/admin/users/${userId}`),
+  setUserPremium: (userId: string) => api.post(`/admin/users/${userId}/set-premium`),
+  revokeUserPremium: (userId: string) => api.post(`/admin/users/${userId}/revoke-premium`),
+  deleteUser: (userId: string) => api.delete(`/admin/users/${userId}`),
+  
   // CMS endpoints
   getSubjects: () => api.get('/admin/subjects'),
   getQuestions: (subjectId?: string) => 
