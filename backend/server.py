@@ -1032,6 +1032,151 @@ async def admin_get_subjects(request: Request):
     
     return subjects_with_counts
 
+# ==================== ADMIN USER MANAGEMENT ====================
+
+@api_router.get("/admin/users")
+async def admin_get_all_users(request: Request):
+    """Get all users (Admin only)"""
+    await verify_admin(request)
+    
+    users = await db.users.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    
+    # Add stats for each user
+    for user in users:
+        stats = await db.user_stats.find_one({"user_id": user["user_id"]})
+        user["stats"] = serialize_doc(stats) if stats else None
+        
+        # Get flashcard progress count
+        flashcard_count = await db.flashcard_progress.count_documents({"user_id": user["user_id"]})
+        user["flashcards_studied"] = flashcard_count
+        
+        # Get mock tests completed
+        mock_tests = await db.mock_tests.count_documents({"user_id": user["user_id"], "completed": True})
+        user["mock_tests_completed"] = mock_tests
+        
+        # Get quizzes completed
+        quizzes = await db.quizzes.count_documents({"user_id": user["user_id"], "completed": True})
+        user["quizzes_completed"] = quizzes
+    
+    return serialize_doc(users)
+
+@api_router.get("/admin/users/{user_id}")
+async def admin_get_user_details(user_id: str, request: Request):
+    """Get detailed user info (Admin only)"""
+    await verify_admin(request)
+    
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get user stats
+    stats = await db.user_stats.find_one({"user_id": user_id})
+    user["stats"] = serialize_doc(stats) if stats else None
+    
+    # Get flashcard progress
+    flashcard_progress = await db.flashcard_progress.find({"user_id": user_id}).to_list(1000)
+    user["flashcard_progress"] = serialize_doc(flashcard_progress)
+    
+    # Get mock tests
+    mock_tests = await db.mock_tests.find({"user_id": user_id}).to_list(100)
+    user["mock_tests"] = serialize_doc(mock_tests)
+    
+    # Get quizzes
+    quizzes = await db.quizzes.find({"user_id": user_id}).to_list(100)
+    user["quizzes"] = serialize_doc(quizzes)
+    
+    # Get payment receipts
+    receipts = await db.payment_receipts.find({"user_id": user_id}).to_list(10)
+    user["payment_receipts"] = serialize_doc(receipts)
+    
+    return serialize_doc(user)
+
+@api_router.post("/admin/users/{user_id}/set-premium")
+async def admin_set_user_premium(user_id: str, request: Request):
+    """Set user to premium status (Admin only)"""
+    admin_user = await verify_admin(request)
+    
+    user = await db.users.find_one({"user_id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    await db.users.update_one(
+        {"user_id": user_id},
+        {"$set": {
+            "subscription_status": SubscriptionStatus.PREMIUM,
+            "premium_activated_at": datetime.now(timezone.utc),
+            "premium_activated_by": admin_user.get("email")
+        }}
+    )
+    
+    return {"success": True, "message": f"User {user.get('email')} is now premium"}
+
+@api_router.post("/admin/users/{user_id}/revoke-premium")
+async def admin_revoke_user_premium(user_id: str, request: Request):
+    """Revoke user premium status (Admin only)"""
+    await verify_admin(request)
+    
+    user = await db.users.find_one({"user_id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    await db.users.update_one(
+        {"user_id": user_id},
+        {"$set": {"subscription_status": SubscriptionStatus.TRIAL_EXPIRED}}
+    )
+    
+    return {"success": True, "message": f"Premium revoked for {user.get('email')}"}
+
+@api_router.delete("/admin/users/{user_id}")
+async def admin_delete_user(user_id: str, request: Request):
+    """Delete a user and all their data (Admin only)"""
+    await verify_admin(request)
+    
+    user = await db.users.find_one({"user_id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Delete all user data
+    await db.users.delete_one({"user_id": user_id})
+    await db.user_stats.delete_many({"user_id": user_id})
+    await db.user_sessions.delete_many({"user_id": user_id})
+    await db.flashcard_progress.delete_many({"user_id": user_id})
+    await db.mock_tests.delete_many({"user_id": user_id})
+    await db.quizzes.delete_many({"user_id": user_id})
+    await db.payment_receipts.delete_many({"user_id": user_id})
+    
+    return {"success": True, "message": f"User {user.get('email')} and all data deleted"}
+
+@api_router.get("/admin/stats")
+async def admin_get_dashboard_stats(request: Request):
+    """Get dashboard statistics (Admin only)"""
+    await verify_admin(request)
+    
+    total_users = await db.users.count_documents({})
+    premium_users = await db.users.count_documents({"subscription_status": SubscriptionStatus.PREMIUM})
+    trial_users = await db.users.count_documents({"subscription_status": SubscriptionStatus.FREE_TRIAL})
+    pending_payments = await db.payment_receipts.count_documents({"status": "pending"})
+    total_questions = await db.questions.count_documents({})
+    total_flashcard_reviews = await db.flashcard_progress.count_documents({})
+    total_mock_tests = await db.mock_tests.count_documents({"completed": True})
+    total_quizzes = await db.quizzes.count_documents({"completed": True})
+    
+    return {
+        "users": {
+            "total": total_users,
+            "premium": premium_users,
+            "trial": trial_users,
+            "expired": total_users - premium_users - trial_users
+        },
+        "content": {
+            "total_questions": total_questions,
+            "total_flashcard_reviews": total_flashcard_reviews,
+            "total_mock_tests_taken": total_mock_tests,
+            "total_quizzes_taken": total_quizzes
+        },
+        "pending_payments": pending_payments
+    }
+
 # ==================== ADMIN MOCK TEST MANAGEMENT ====================
 
 class MockTestSetInput(BaseModel):
