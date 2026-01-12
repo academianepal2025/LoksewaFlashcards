@@ -189,7 +189,7 @@ export default function PaymentScreen() {
           <Text style={styles.priceLabel}>Lifetime Access</Text>
           <View style={styles.priceRow}>
             <Text style={styles.currency}>Rs.</Text>
-            <Text style={styles.price}>{subscriptionStatus?.premium_price || 500}</Text>
+            <Text style={styles.price}>{subscriptionStatus?.premium_price || 499}</Text>
           </View>
           <Text style={styles.priceSubtext}>One-time payment, no recurring fees</Text>
         </View>
