@@ -20,7 +20,7 @@ import { useSubscription } from '../src/context/SubscriptionContext';
 import { subscriptionApi } from '../src/services/api';
 
 // eSewa QR Code URL
-const ESEWA_QR_CODE = 'https://customer-assets.emergentagent.com/job_359c3fa1-fa15-422f-aa34-336ecfd1282f/artifacts/qykdpvs8_viber_image_2026-01-07_15-58-26-892.jpg';
+const ESEWA_QR_CODE = 'https://customer-assets.emergentagent.com/job_359c3fa1-fa15-422f-aa34-336ecfd1282f/artifacts/ubc0o4j6_puja%20qr.jpg';
 
 export default function PaymentScreen() {
   const router = useRouter();
