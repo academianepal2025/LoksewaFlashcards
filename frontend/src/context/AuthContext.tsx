@@ -215,6 +215,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   // Logout function
   const logout = async () => {
+    console.log('Logout initiated...');
     try {
       const token = sessionToken || await AsyncStorage.getItem('session_token');
       
@@ -223,23 +224,39 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           await axios.post(`${API_BASE}/api/auth/logout`, {}, {
             headers: { Authorization: `Bearer ${token}` }
           });
+          console.log('Logout API call successful');
         } catch (error) {
           console.error('Logout API error:', error);
         }
       }
     } catch (error) {
       console.error('Logout error:', error);
-    } finally {
-      // Clear local state
+    }
+    
+    // Always clear local state regardless of API call success
+    try {
       await AsyncStorage.removeItem('session_token');
       await AsyncStorage.removeItem('user');
-      setUser(null);
-      setSessionToken(null);
-      
-      // Force reload on web to ensure clean state
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        window.location.href = '/login';
+      console.log('AsyncStorage cleared');
+    } catch (e) {
+      console.error('Error clearing AsyncStorage:', e);
+    }
+    
+    // Clear state
+    setUser(null);
+    setSessionToken(null);
+    console.log('State cleared, user logged out');
+    
+    // Force reload on web to ensure clean state
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      // Clear any cached data
+      try {
+        localStorage.clear();
+        sessionStorage.clear();
+      } catch (e) {
+        console.error('Error clearing browser storage:', e);
       }
+      window.location.href = '/login';
     }
   };
 
