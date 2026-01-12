@@ -73,7 +73,11 @@ export default function ProfileScreen() {
         {
           text: 'Logout',
           style: 'destructive',
-          onPress: logout,
+          onPress: async () => {
+            await logout();
+            // Force navigation to login for mobile
+            router.replace('/login');
+          },
         },
       ]
     );
