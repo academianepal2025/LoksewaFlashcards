@@ -7,7 +7,7 @@ import requests
 import json
 import time
 
-BASE_URL = "https://loksewa-prep-3.preview.emergentagent.com/api"
+BASE_URL = "https://loksewaflash.preview.emergentagent.com/api"
 
 def test_critical_apis():
     print("🔍 CRITICAL API FUNCTIONALITY TEST")

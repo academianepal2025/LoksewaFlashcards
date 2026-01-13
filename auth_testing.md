@@ -47,7 +47,7 @@ await page.context.add_cookies([{
     "secure": True,
     "sameSite": "None"
 }]);
-await page.goto("https://loksewa-prep-3.preview.emergentagent.com");
+await page.goto("https://loksewaflash.preview.emergentagent.com");
 ```
 
 ## Quick Debug

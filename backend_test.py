@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Dict, List, Any
 
 # Base URL from frontend environment
-BASE_URL = "https://loksewa-prep-3.preview.emergentagent.com/api"
+BASE_URL = "https://loksewaflash.preview.emergentagent.com/api"
 
 class LokSewaAPITester:
     def __init__(self):

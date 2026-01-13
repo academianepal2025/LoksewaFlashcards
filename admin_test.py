@@ -22,7 +22,7 @@ MONGO_URL = os.getenv('MONGO_URL', 'mongodb://localhost:27017')
 DB_NAME = os.getenv('DB_NAME', 'test_database')
 
 # Backend URL
-BACKEND_URL = os.getenv('EXPO_PUBLIC_BACKEND_URL', 'https://loksewa-prep-3.preview.emergentagent.com')
+BACKEND_URL = os.getenv('EXPO_PUBLIC_BACKEND_URL', 'https://loksewaflash.preview.emergentagent.com')
 API_BASE = f"{BACKEND_URL}/api"
 
 print(f"🔗 Testing Admin API at: {API_BASE}")

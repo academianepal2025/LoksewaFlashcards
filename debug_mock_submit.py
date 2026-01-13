@@ -6,7 +6,7 @@ Debug mock test submit issue
 import requests
 import json
 
-BASE_URL = "https://loksewa-prep-3.preview.emergentagent.com/api"
+BASE_URL = "https://loksewaflash.preview.emergentagent.com/api"
 
 def debug_mock_test_submit():
     print("🔍 Debugging Mock Test Submit Issue")
