@@ -444,6 +444,95 @@ async def logout(request: Request, response: Response, session_token: Optional[s
     response.delete_cookie(key="session_token", path="/")
     return {"success": True}
 
+@api_router.post("/auth/sync-user")
+async def sync_user(request: Request, user_data: SyncUserRequest, response: Response):
+    """Sync Supabase Auth user to our users table"""
+    try:
+        user_id = f"user_{user_data.supabase_user_id[:12]}"
+        now = datetime.now(timezone.utc)
+        
+        # Check if user exists by email or supabase_user_id
+        existing = supabase.table("users").select("*").eq("email", user_data.email).execute()
+        
+        if existing.data:
+            # User exists, update and return
+            user_id = existing.data[0]["user_id"]
+            
+            # Update user info if changed
+            supabase.table("users").update({
+                "name": user_data.name,
+                "picture": user_data.picture
+            }).eq("user_id", user_id).execute()
+            
+        else:
+            # Create new user
+            trial_end = (now + timedelta(days=FREE_TRIAL_DAYS)).isoformat()
+            new_user = {
+                "user_id": user_id,
+                "email": user_data.email,
+                "name": user_data.name,
+                "picture": user_data.picture,
+                "created_at": now.isoformat(),
+                "subscription_status": SubscriptionStatus.FREE_TRIAL,
+                "trial_end_date": trial_end,
+                "premium_activated_at": None,
+                "supabase_user_id": user_data.supabase_user_id
+            }
+            supabase.table("users").insert(new_user).execute()
+            
+            # Initialize user stats
+            user_stats = {
+                "id": str(uuid.uuid4()),
+                "user_id": user_id,
+                "total_cards_reviewed": 0,
+                "cards_mastered": 0,
+                "current_streak": 0,
+                "longest_streak": 0,
+                "last_study_date": None,
+                "mock_tests_completed": 0,
+                "quizzes_completed": 0,
+                "total_study_time": 0,
+                "subject_progress": {}
+            }
+            supabase.table("user_stats").insert(user_stats).execute()
+        
+        # Create/update session
+        expires_at = (now + timedelta(days=7)).isoformat()
+        session = {
+            "id": str(uuid.uuid4()),
+            "user_id": user_id,
+            "session_token": user_data.access_token,
+            "expires_at": expires_at,
+            "created_at": now.isoformat()
+        }
+        
+        # Delete old sessions
+        supabase.table("user_sessions").delete().eq("user_id", user_id).execute()
+        supabase.table("user_sessions").insert(session).execute()
+        
+        # Get updated user
+        user_doc = supabase.table("users").select("*").eq("user_id", user_id).execute()
+        
+        response.set_cookie(
+            key="session_token",
+            value=user_data.access_token,
+            httponly=True,
+            secure=True,
+            samesite="none",
+            max_age=7 * 24 * 60 * 60,
+            path="/"
+        )
+        
+        return {
+            "success": True,
+            "user": user_doc.data[0] if user_doc.data else None,
+            "session_token": user_data.access_token
+        }
+        
+    except Exception as e:
+        logger.error(f"User sync failed: {e}")
+        raise HTTPException(status_code=500, detail=f"User sync failed: {str(e)}")
+
 # ==================== SUBSCRIPTION ENDPOINTS ====================
 
 @api_router.get("/subscription/status/{user_id}")
