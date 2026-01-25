@@ -78,6 +78,13 @@ class SessionDataResponse(BaseModel):
 class SessionRequest(BaseModel):
     session_id: str
 
+class SyncUserRequest(BaseModel):
+    supabase_user_id: str
+    email: str
+    name: str
+    picture: Optional[str] = None
+    access_token: str
+
 class ReviewInput(BaseModel):
     user_id: str
     question_id: str
