@@ -142,7 +142,7 @@ The admin panel (`shahrammy131@gmail.com`) provides:
 ### Authentication
 | Service | Purpose |
 |---------|---------|
-| Emergent Auth | Google OAuth provider |
+| Supabase Auth | Email/Password + Google OAuth |
 | JWT Sessions | Session management |
 
 ---
