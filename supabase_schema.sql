@@ -196,3 +196,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- ==================== DONE ====================
 -- Tables created successfully!
+
+-- ==================== ADDITIONAL ALTER FOR EXISTING TABLES ====================
+-- If the users table already exists and needs the supabase_user_id column:
+-- ALTER TABLE users ADD COLUMN IF NOT EXISTS supabase_user_id TEXT UNIQUE;
