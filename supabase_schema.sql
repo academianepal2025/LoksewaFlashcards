@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS users (
     subscription_status TEXT DEFAULT 'free_trial',
     trial_end_date TIMESTAMPTZ,
     premium_activated_at TIMESTAMPTZ,
-    premium_activated_by TEXT
+    premium_activated_by TEXT,
+    supabase_user_id TEXT UNIQUE
 );
 
 -- ==================== USER SESSIONS TABLE ====================
