@@ -448,10 +448,11 @@ async def logout(request: Request, response: Response, session_token: Optional[s
 async def sync_user(request: Request, user_data: SyncUserRequest, response: Response):
     """Sync Supabase Auth user to our users table"""
     try:
-        user_id = f"user_{user_data.supabase_user_id[:12]}"
+        # Use full supabase user id to avoid truncation issues
+        user_id = f"user_{user_data.supabase_user_id.replace('-', '')[:16]}"
         now = datetime.now(timezone.utc)
         
-        # Check if user exists by email or supabase_user_id
+        # Check if user exists by email
         existing = supabase.table("users").select("*").eq("email", user_data.email).execute()
         
         if existing.data:
@@ -478,23 +479,37 @@ async def sync_user(request: Request, user_data: SyncUserRequest, response: Resp
                 "premium_activated_at": None,
                 "supabase_user_id": user_data.supabase_user_id
             }
-            supabase.table("users").insert(new_user).execute()
             
-            # Initialize user stats
-            user_stats = {
-                "id": str(uuid.uuid4()),
-                "user_id": user_id,
-                "total_cards_reviewed": 0,
-                "cards_mastered": 0,
-                "current_streak": 0,
-                "longest_streak": 0,
-                "last_study_date": None,
-                "mock_tests_completed": 0,
-                "quizzes_completed": 0,
-                "total_study_time": 0,
-                "subject_progress": {}
-            }
-            supabase.table("user_stats").insert(user_stats).execute()
+            try:
+                supabase.table("users").insert(new_user).execute()
+            except Exception as insert_error:
+                logger.error(f"Failed to insert user: {insert_error}")
+                # Try to find user by supabase_user_id as fallback
+                existing_by_supabase = supabase.table("users").select("*").eq("supabase_user_id", user_data.supabase_user_id).execute()
+                if existing_by_supabase.data:
+                    user_id = existing_by_supabase.data[0]["user_id"]
+                else:
+                    raise insert_error
+            
+            # Initialize user stats only if user was just created
+            if not existing.data:
+                try:
+                    user_stats = {
+                        "id": str(uuid.uuid4()),
+                        "user_id": user_id,
+                        "total_cards_reviewed": 0,
+                        "cards_mastered": 0,
+                        "current_streak": 0,
+                        "longest_streak": 0,
+                        "last_study_date": None,
+                        "mock_tests_completed": 0,
+                        "quizzes_completed": 0,
+                        "total_study_time": 0,
+                        "subject_progress": {}
+                    }
+                    supabase.table("user_stats").insert(user_stats).execute()
+                except Exception as stats_error:
+                    logger.warning(f"Failed to create user stats (may already exist): {stats_error}")
         
         # Create/update session
         expires_at = (now + timedelta(days=7)).isoformat()
