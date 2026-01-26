@@ -1423,6 +1423,25 @@ async def get_user_stats(user_id: str):
     result = supabase.table("user_stats").select("*").eq("user_id", user_id).execute()
     
     if not result.data:
+        # Check if user exists first
+        user_exists = supabase.table("users").select("user_id").eq("user_id", user_id).execute()
+        
+        if not user_exists.data:
+            # Return empty stats without inserting (user doesn't exist yet)
+            return {
+                "user_id": user_id,
+                "total_cards_reviewed": 0,
+                "cards_mastered": 0,
+                "current_streak": 0,
+                "longest_streak": 0,
+                "last_study_date": None,
+                "mock_tests_completed": 0,
+                "quizzes_completed": 0,
+                "total_study_time": 0,
+                "subject_progress": {}
+            }
+        
+        # User exists, create stats
         stats = {
             "id": str(uuid.uuid4()),
             "user_id": user_id,
@@ -1436,7 +1455,10 @@ async def get_user_stats(user_id: str):
             "total_study_time": 0,
             "subject_progress": {}
         }
-        supabase.table("user_stats").insert(stats).execute()
+        try:
+            supabase.table("user_stats").insert(stats).execute()
+        except Exception as e:
+            logger.warning(f"Failed to insert user stats: {e}")
         return stats
     
     stats = result.data[0]
