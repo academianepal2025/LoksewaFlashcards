@@ -1,0 +1,13 @@
+[build]
+  base = "frontend"
+  command = "npx expo export --platform web"
+  publish = "dist"
+
+# SPA routing - redirect all requests to index.html for client-side routing
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[build.environment]
+  NODE_VERSION = "22"
