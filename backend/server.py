@@ -1055,10 +1055,26 @@ async def admin_delete_mock_test_set(test_set_id: str, request: Request):
 async def get_subjects():
     """Get all subjects"""
     result = supabase.table("subjects").select("*").execute()
+    existing_ids = [s["id"] for s in (result.data or [])]
+    
+    # Check for any new subjects in SUBJECTS_DATA that aren't in the database
+    for subj in SUBJECTS_DATA:
+        if subj["id"] not in existing_ids:
+            try:
+                supabase.table("subjects").insert(subj).execute()
+                logger.info(f"Added new subject: {subj['name']}")
+            except Exception as e:
+                logger.warning(f"Failed to add subject {subj['id']}: {e}")
+    
+    # Re-fetch to get all subjects including newly added
+    result = supabase.table("subjects").select("*").execute()
     if not result.data:
-        # Initialize subjects
+        # Initialize all subjects if empty
         for subj in SUBJECTS_DATA:
-            supabase.table("subjects").insert(subj).execute()
+            try:
+                supabase.table("subjects").insert(subj).execute()
+            except Exception:
+                pass
         return SUBJECTS_DATA
     return result.data
 
