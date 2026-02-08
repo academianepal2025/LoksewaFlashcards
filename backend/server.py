@@ -122,7 +122,8 @@ SUBJECTS_DATA = [
     {"id": "science-tech", "name": "Science, Technology & Public Health", "nepali_name": "विज्ञान, प्रविधि र सार्वजनिक स्वास्थ्य", "marks": 10, "subtopics": ["Scientific Measurements", "Inventions & ICT", "Public Health"], "icon": "cpu", "color": "#E91E63"},
     {"id": "office-mgmt", "name": "Office and Public Management", "nepali_name": "कार्यालय र सार्वजनिक व्यवस्थापन", "marks": 10, "subtopics": ["Office Functions", "Communication & Procedures", "Public Service"], "icon": "briefcase", "color": "#795548"},
     {"id": "mathematics", "name": "Applied Mathematics", "nepali_name": "व्यावहारिक गणित", "marks": 10, "subtopics": ["Basic Operations", "Percentage & Ratio", "Interest & Probability"], "icon": "calculator", "color": "#607D8B"},
-    {"id": "public-enterprise", "name": "Knowledge about Public Enterprises", "nepali_name": "सार्वजनिक संस्थान सम्बन्धी ज्ञान", "marks": 20, "subtopics": ["Concept & Development", "Corporate Governance", "Financial Management"], "icon": "building", "color": "#FF5722"}
+    {"id": "public-enterprise", "name": "Knowledge about Public Enterprises", "nepali_name": "सार्वजनिक संस्थान सम्बन्धी ज्ञान", "marks": 20, "subtopics": ["Concept & Development", "Corporate Governance", "Financial Management"], "icon": "building", "color": "#FF5722"},
+    {"id": "language", "name": "Language Competence", "nepali_name": "भाषा दक्षता", "marks": 10, "subtopics": ["Grammar & Vocabulary", "Reading Comprehension", "Writing Skills", "Nepali Language"], "icon": "message-circle", "color": "#3F51B5"}
 ]
 
 SAMPLE_QUESTIONS = [
