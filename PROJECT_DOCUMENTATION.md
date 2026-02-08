@@ -86,7 +86,7 @@ The admin panel (`shahrammy131@gmail.com`) provides:
 
 ---
 
-## 📚 Subject Areas (9 Subjects)
+## 📚 Subject Areas (10 Subjects)
 
 | Subject | Nepali Name | Marks |
 |---------|-------------|-------|
@@ -99,8 +99,9 @@ The admin panel (`shahrammy131@gmail.com`) provides:
 | Office and Public Management | कार्यालय र सार्वजनिक व्यवस्थापन | 10 |
 | Applied Mathematics | व्यावहारिक गणित | 10 |
 | Knowledge about Public Enterprises | सार्वजनिक संस्थान सम्बन्धी ज्ञान | 20 |
+| Language Competence | भाषा दक्षता | 10 |
 
-**Total Marks: 100**
+**Total Marks: 110**
 
 ---
 
