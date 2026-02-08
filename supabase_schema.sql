@@ -191,7 +191,8 @@ INSERT INTO subjects (id, name, nepali_name, marks, subtopics, icon, color) VALU
     ('science-tech', 'Science, Technology & Public Health', 'विज्ञान, प्रविधि र सार्वजनिक स्वास्थ्य', 10, ARRAY['Scientific Measurements', 'Inventions & ICT', 'Public Health'], 'cpu', '#E91E63'),
     ('office-mgmt', 'Office and Public Management', 'कार्यालय र सार्वजनिक व्यवस्थापन', 10, ARRAY['Office Functions', 'Communication & Procedures', 'Public Service'], 'briefcase', '#795548'),
     ('mathematics', 'Applied Mathematics', 'व्यावहारिक गणित', 10, ARRAY['Basic Operations', 'Percentage & Ratio', 'Interest & Probability'], 'calculator', '#607D8B'),
-    ('public-enterprise', 'Knowledge about Public Enterprises', 'सार्वजनिक संस्थान सम्बन्धी ज्ञान', 20, ARRAY['Concept & Development', 'Corporate Governance', 'Financial Management'], 'building', '#FF5722')
+    ('public-enterprise', 'Knowledge about Public Enterprises', 'सार्वजनिक संस्थान सम्बन्धी ज्ञान', 20, ARRAY['Concept & Development', 'Corporate Governance', 'Financial Management'], 'building', '#FF5722'),
+    ('language', 'Language Competence', 'भाषा दक्षता', 10, ARRAY['Grammar & Vocabulary', 'Reading Comprehension', 'Writing Skills', 'Nepali Language'], 'message-circle', '#3F51B5')
 ON CONFLICT (id) DO NOTHING;
 
 -- ==================== DONE ====================
