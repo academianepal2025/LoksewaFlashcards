@@ -134,14 +134,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       let redirectUri: string;
       
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        // For web, use the current origin with /login path
-        redirectUri = `${window.location.origin}/login`;
+        // For web, redirect to the home page (tabs) after login
+        redirectUri = `${window.location.origin}/`;
       } else {
         // For mobile, use Expo's linking
         redirectUri = Linking.createURL('/');
       }
       
-      const authUrl = `${OAUTH_URL}?redirect_uri=${encodeURIComponent(redirectUri)}`;
+      // Emergent Auth URL format: https://auth.emergentagent.com/?redirect=ENCODED_URL
+      const authUrl = `${OAUTH_URL}?redirect=${encodeURIComponent(redirectUri)}`;
       
       console.log('Opening OAuth URL:', authUrl);
       console.log('Redirect URI:', redirectUri);
