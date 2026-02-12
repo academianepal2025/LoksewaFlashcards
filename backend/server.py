@@ -1,7 +1,7 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, Cookie
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
-from supabase import create_client, Client
+from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 import base64
@@ -16,11 +16,12 @@ import httpx
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# Supabase connection
-SUPABASE_URL = os.environ.get('SUPABASE_URL', 'https://fbcmzbeiblguowwkhnpl.supabase.co')
-SUPABASE_KEY = os.environ.get('SUPABASE_KEY', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZiY216YmVpYmxndW93d2tobnBsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkzMTg2MzMsImV4cCI6MjA4NDg5NDYzM30.FZVlue4n8dIy21SkWsUE9gqKWxQq9b5q1KnAUZJPwBE')
+# MongoDB connection
+MONGO_URL = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
+DB_NAME = os.environ.get('DB_NAME', 'loksewa_flashcards')
 
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+client = AsyncIOMotorClient(MONGO_URL)
+db = client[DB_NAME]
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -77,13 +78,6 @@ class SessionDataResponse(BaseModel):
 
 class SessionRequest(BaseModel):
     session_id: str
-
-class SyncUserRequest(BaseModel):
-    supabase_user_id: str
-    email: str
-    name: str
-    picture: Optional[str] = None
-    access_token: str
 
 class ReviewInput(BaseModel):
     user_id: str
@@ -268,20 +262,19 @@ async def get_current_user(request: Request, session_token: Optional[str] = Cook
         return None
     
     try:
-        result = supabase.table("user_sessions").select("*").eq("session_token", token).execute()
-        if not result.data:
+        session = await db.user_sessions.find_one({"session_token": token})
+        if not session:
             return None
         
-        session = result.data[0]
-        expires_at = datetime.fromisoformat(session["expires_at"].replace('Z', '+00:00'))
+        expires_at = session.get("expires_at")
+        if isinstance(expires_at, str):
+            expires_at = datetime.fromisoformat(expires_at.replace('Z', '+00:00'))
         
         if expires_at < datetime.now(timezone.utc):
             return None
         
-        user_result = supabase.table("users").select("*").eq("user_id", session["user_id"]).execute()
-        if user_result.data:
-            return user_result.data[0]
-        return None
+        user = await db.users.find_one({"user_id": session["user_id"]})
+        return user
     except Exception as e:
         logger.error(f"Error getting current user: {e}")
         return None
@@ -293,54 +286,20 @@ async def require_auth(request: Request, session_token: Optional[str] = Cookie(N
         raise HTTPException(status_code=401, detail="Not authenticated")
     return user
 
-async def verify_admin(request: Request) -> dict:
-    """Verify if the requesting user is an admin"""
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Missing or invalid authorization header")
-    
-    session_token = auth_header.replace("Bearer ", "")
-    
-    try:
-        result = supabase.table("user_sessions").select("*").eq("session_token", session_token).execute()
-        if not result.data:
-            raise HTTPException(status_code=401, detail="Invalid session token")
-        
-        session = result.data[0]
-        expires_at = datetime.fromisoformat(session["expires_at"].replace('Z', '+00:00'))
-        
-        if expires_at < datetime.now(timezone.utc):
-            raise HTTPException(status_code=401, detail="Session expired")
-        
-        user_result = supabase.table("users").select("*").eq("user_id", session["user_id"]).execute()
-        if not user_result.data:
-            raise HTTPException(status_code=401, detail="User not found")
-        
-        user = user_result.data[0]
-        if user.get("email") not in ADMIN_EMAILS:
-            raise HTTPException(status_code=403, detail="Admin access required")
-        
-        return user
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Admin verification error: {e}")
-        raise HTTPException(status_code=500, detail="Authentication error")
-
 # ==================== API ENDPOINTS ====================
 
 @api_router.get("/")
 async def root():
-    return {"message": "LokSewa Flashcards API", "version": "2.0", "database": "Supabase"}
+    return {"message": "LokSewa Flashcards API", "version": "2.0", "database": "MongoDB"}
 
 # ==================== AUTH ENDPOINTS ====================
 
 @api_router.post("/auth/session")
 async def exchange_session(request: SessionRequest, response: Response):
-    """Exchange session_id for session_token after Google OAuth"""
+    """Exchange session_id for session_token after Google OAuth via Emergent"""
     try:
-        async with httpx.AsyncClient() as client:
-            resp = await client.get(
+        async with httpx.AsyncClient() as client_http:
+            resp = await client_http.get(
                 "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
                 headers={"X-Session-ID": request.session_id},
                 timeout=30.0
@@ -356,10 +315,10 @@ async def exchange_session(request: SessionRequest, response: Response):
             now = datetime.now(timezone.utc)
             
             # Check if user exists
-            existing = supabase.table("users").select("*").eq("email", session_data.email).execute()
+            existing = await db.users.find_one({"email": session_data.email})
             
-            if existing.data:
-                user_id = existing.data[0]["user_id"]
+            if existing:
+                user_id = existing["user_id"]
             else:
                 trial_end = (now + timedelta(days=FREE_TRIAL_DAYS)).isoformat()
                 new_user = {
@@ -372,7 +331,7 @@ async def exchange_session(request: SessionRequest, response: Response):
                     "trial_end_date": trial_end,
                     "premium_activated_at": None
                 }
-                supabase.table("users").insert(new_user).execute()
+                await db.users.insert_one(new_user)
                 
                 # Initialize user stats
                 user_stats = {
@@ -388,7 +347,7 @@ async def exchange_session(request: SessionRequest, response: Response):
                     "total_study_time": 0,
                     "subject_progress": {}
                 }
-                supabase.table("user_stats").insert(user_stats).execute()
+                await db.user_stats.insert_one(user_stats)
             
             # Create session
             expires_at = (now + timedelta(days=7)).isoformat()
@@ -401,8 +360,8 @@ async def exchange_session(request: SessionRequest, response: Response):
             }
             
             # Delete old sessions
-            supabase.table("user_sessions").delete().eq("user_id", user_id).execute()
-            supabase.table("user_sessions").insert(session).execute()
+            await db.user_sessions.delete_many({"user_id": user_id})
+            await db.user_sessions.insert_one(session)
             
             response.set_cookie(
                 key="session_token",
@@ -414,10 +373,12 @@ async def exchange_session(request: SessionRequest, response: Response):
                 path="/"
             )
             
-            user_doc = supabase.table("users").select("*").eq("user_id", user_id).execute()
+            user_doc = await db.users.find_one({"user_id": user_id})
+            if user_doc:
+                user_doc.pop("_id", None)
             
             return {
-                "user": user_doc.data[0] if user_doc.data else None,
+                "user": user_doc,
                 "session_token": session_data.session_token
             }
             
@@ -431,12 +392,15 @@ async def get_me(request: Request, session_token: Optional[str] = Cookie(None)):
     user = await get_current_user(request, session_token)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
+    user.pop("_id", None)
     return user
 
 @api_router.get("/auth/check")
 async def check_auth(request: Request, session_token: Optional[str] = Cookie(None)):
     """Check if user is authenticated"""
     user = await get_current_user(request, session_token)
+    if user:
+        user.pop("_id", None)
     return {"authenticated": user is not None, "user": user}
 
 @api_router.post("/auth/logout")
@@ -449,125 +413,21 @@ async def logout(request: Request, response: Response, session_token: Optional[s
             token = auth_header[7:]
     
     if token:
-        supabase.table("user_sessions").delete().eq("session_token", token).execute()
+        await db.user_sessions.delete_many({"session_token": token})
     
     response.delete_cookie(key="session_token", path="/")
     return {"success": True}
-
-@api_router.post("/auth/sync-user")
-async def sync_user(request: Request, user_data: SyncUserRequest, response: Response):
-    """Sync Supabase Auth user to our users table"""
-    try:
-        # Use full supabase user id to avoid truncation issues
-        user_id = f"user_{user_data.supabase_user_id.replace('-', '')[:16]}"
-        now = datetime.now(timezone.utc)
-        
-        # Check if user exists by email
-        existing = supabase.table("users").select("*").eq("email", user_data.email).execute()
-        
-        if existing.data:
-            # User exists, update and return
-            user_id = existing.data[0]["user_id"]
-            
-            # Update user info if changed
-            supabase.table("users").update({
-                "name": user_data.name,
-                "picture": user_data.picture
-            }).eq("user_id", user_id).execute()
-            
-        else:
-            # Create new user
-            trial_end = (now + timedelta(days=FREE_TRIAL_DAYS)).isoformat()
-            new_user = {
-                "user_id": user_id,
-                "email": user_data.email,
-                "name": user_data.name,
-                "picture": user_data.picture,
-                "created_at": now.isoformat(),
-                "subscription_status": SubscriptionStatus.FREE_TRIAL,
-                "trial_end_date": trial_end,
-                "premium_activated_at": None,
-                "supabase_user_id": user_data.supabase_user_id
-            }
-            
-            try:
-                supabase.table("users").insert(new_user).execute()
-            except Exception as insert_error:
-                logger.error(f"Failed to insert user: {insert_error}")
-                # Try to find user by supabase_user_id as fallback
-                existing_by_supabase = supabase.table("users").select("*").eq("supabase_user_id", user_data.supabase_user_id).execute()
-                if existing_by_supabase.data:
-                    user_id = existing_by_supabase.data[0]["user_id"]
-                else:
-                    raise insert_error
-            
-            # Initialize user stats only if user was just created
-            if not existing.data:
-                try:
-                    user_stats = {
-                        "id": str(uuid.uuid4()),
-                        "user_id": user_id,
-                        "total_cards_reviewed": 0,
-                        "cards_mastered": 0,
-                        "current_streak": 0,
-                        "longest_streak": 0,
-                        "last_study_date": None,
-                        "mock_tests_completed": 0,
-                        "quizzes_completed": 0,
-                        "total_study_time": 0,
-                        "subject_progress": {}
-                    }
-                    supabase.table("user_stats").insert(user_stats).execute()
-                except Exception as stats_error:
-                    logger.warning(f"Failed to create user stats (may already exist): {stats_error}")
-        
-        # Create/update session
-        expires_at = (now + timedelta(days=7)).isoformat()
-        session = {
-            "id": str(uuid.uuid4()),
-            "user_id": user_id,
-            "session_token": user_data.access_token,
-            "expires_at": expires_at,
-            "created_at": now.isoformat()
-        }
-        
-        # Delete old sessions
-        supabase.table("user_sessions").delete().eq("user_id", user_id).execute()
-        supabase.table("user_sessions").insert(session).execute()
-        
-        # Get updated user
-        user_doc = supabase.table("users").select("*").eq("user_id", user_id).execute()
-        
-        response.set_cookie(
-            key="session_token",
-            value=user_data.access_token,
-            httponly=True,
-            secure=True,
-            samesite="none",
-            max_age=7 * 24 * 60 * 60,
-            path="/"
-        )
-        
-        return {
-            "success": True,
-            "user": user_doc.data[0] if user_doc.data else None,
-            "session_token": user_data.access_token
-        }
-        
-    except Exception as e:
-        logger.error(f"User sync failed: {e}")
-        raise HTTPException(status_code=500, detail=f"User sync failed: {str(e)}")
 
 # ==================== SUBSCRIPTION ENDPOINTS ====================
 
 @api_router.get("/subscription/status/{user_id}")
 async def get_subscription_status_endpoint(user_id: str):
     """Get subscription status for a user"""
-    result = supabase.table("users").select("*").eq("user_id", user_id).execute()
-    if not result.data:
+    user = await db.users.find_one({"user_id": user_id})
+    if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
-    return get_subscription_status_dict(result.data[0])
+    return get_subscription_status_dict(user)
 
 @api_router.get("/subscription/payment-info")
 async def get_payment_info():
@@ -592,8 +452,8 @@ async def upload_payment_receipt(request: Request, receipt_data: ReceiptUploadRe
         raise HTTPException(status_code=401, detail="Not authenticated")
     
     # Check for existing pending receipt
-    existing = supabase.table("payment_receipts").select("*").eq("user_id", user["user_id"]).eq("status", "pending").execute()
-    if existing.data:
+    existing = await db.payment_receipts.find_one({"user_id": user["user_id"], "status": "pending"})
+    if existing:
         raise HTTPException(status_code=400, detail="You already have a pending payment receipt")
     
     receipt_id = str(uuid.uuid4())
@@ -609,517 +469,85 @@ async def upload_payment_receipt(request: Request, receipt_data: ReceiptUploadRe
         "reviewed_by": None
     }
     
-    supabase.table("payment_receipts").insert(receipt).execute()
-    supabase.table("users").update({"subscription_status": SubscriptionStatus.PAYMENT_PENDING}).eq("user_id", user["user_id"]).execute()
+    await db.payment_receipts.insert_one(receipt)
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {"subscription_status": SubscriptionStatus.PAYMENT_PENDING}}
+    )
     
     return {"success": True, "message": "Receipt uploaded successfully.", "receipt_id": receipt_id}
 
 @api_router.get("/subscription/receipt-status/{user_id}")
 async def get_receipt_status(user_id: str):
     """Get status of user's payment receipt"""
-    result = supabase.table("payment_receipts").select("id, status, submitted_at, reviewed_at").eq("user_id", user_id).order("submitted_at", desc=True).limit(1).execute()
+    receipt = await db.payment_receipts.find_one(
+        {"user_id": user_id},
+        sort=[("submitted_at", -1)]
+    )
     
-    if not result.data:
+    if not receipt:
         return {"has_receipt": False, "status": None}
     
-    receipt = result.data[0]
     return {
         "has_receipt": True,
         "receipt_id": receipt["id"],
         "status": receipt["status"],
         "submitted_at": receipt["submitted_at"],
-        "reviewed_at": receipt["reviewed_at"]
+        "reviewed_at": receipt.get("reviewed_at")
     }
-
-# ==================== ADMIN ENDPOINTS ====================
-
-@api_router.get("/admin/check")
-async def check_admin_access(request: Request):
-    """Check if the current user has admin access"""
-    try:
-        user = await verify_admin(request)
-        return {"is_admin": True, "email": user.get("email")}
-    except HTTPException as e:
-        if e.status_code == 403:
-            return {"is_admin": False, "error": "Not an admin"}
-        raise e
-
-@api_router.get("/admin/pending-payments")
-async def get_pending_payments(request: Request):
-    """Get all pending payment receipts"""
-    await verify_admin(request)
-    
-    result = supabase.table("payment_receipts").select("*").eq("status", "pending").order("submitted_at", desc=True).execute()
-    
-    receipts = result.data or []
-    for receipt in receipts:
-        user_result = supabase.table("users").select("name, picture").eq("user_id", receipt["user_id"]).execute()
-        if user_result.data:
-            receipt["user_name"] = user_result.data[0].get("name", "Unknown")
-            receipt["user_picture"] = user_result.data[0].get("picture")
-    
-    return receipts
-
-@api_router.get("/admin/all-payments")
-async def get_all_payments(request: Request, status: Optional[str] = None):
-    """Get all payment receipts"""
-    await verify_admin(request)
-    
-    query = supabase.table("payment_receipts").select("*")
-    if status:
-        query = query.eq("status", status)
-    
-    result = query.order("submitted_at", desc=True).execute()
-    
-    receipts = result.data or []
-    for receipt in receipts:
-        user_result = supabase.table("users").select("name, picture").eq("user_id", receipt["user_id"]).execute()
-        if user_result.data:
-            receipt["user_name"] = user_result.data[0].get("name", "Unknown")
-            receipt["user_picture"] = user_result.data[0].get("picture")
-    
-    return receipts
-
-@api_router.post("/admin/approve-payment/{receipt_id}")
-async def approve_payment(receipt_id: str, request: Request):
-    """Approve a payment receipt"""
-    admin_user = await verify_admin(request)
-    
-    result = supabase.table("payment_receipts").select("*").eq("id", receipt_id).execute()
-    if not result.data:
-        raise HTTPException(status_code=404, detail="Receipt not found")
-    
-    receipt = result.data[0]
-    now = datetime.now(timezone.utc).isoformat()
-    
-    supabase.table("payment_receipts").update({
-        "status": "approved",
-        "reviewed_at": now,
-        "reviewed_by": admin_user.get("email")
-    }).eq("id", receipt_id).execute()
-    
-    supabase.table("users").update({
-        "subscription_status": SubscriptionStatus.PREMIUM,
-        "premium_activated_at": now
-    }).eq("user_id", receipt["user_id"]).execute()
-    
-    return {"success": True, "message": f"Premium activated for {receipt['email']}"}
-
-@api_router.post("/admin/reject-payment/{receipt_id}")
-async def reject_payment(receipt_id: str, request: Request, reason: str = "Invalid receipt"):
-    """Reject a payment receipt"""
-    admin_user = await verify_admin(request)
-    
-    result = supabase.table("payment_receipts").select("*").eq("id", receipt_id).execute()
-    if not result.data:
-        raise HTTPException(status_code=404, detail="Receipt not found")
-    
-    receipt = result.data[0]
-    now = datetime.now(timezone.utc).isoformat()
-    
-    supabase.table("payment_receipts").update({
-        "status": "rejected",
-        "reviewed_at": now,
-        "reviewed_by": admin_user.get("email"),
-        "rejection_reason": reason
-    }).eq("id", receipt_id).execute()
-    
-    supabase.table("users").update({
-        "subscription_status": SubscriptionStatus.TRIAL_EXPIRED
-    }).eq("user_id", receipt["user_id"]).execute()
-    
-    return {"success": True, "message": f"Payment rejected for {receipt['email']}"}
-
-@api_router.get("/admin/stats")
-async def admin_get_dashboard_stats(request: Request):
-    """Get dashboard statistics"""
-    await verify_admin(request)
-    
-    total_users = len(supabase.table("users").select("id").execute().data or [])
-    premium_users = len(supabase.table("users").select("id").eq("subscription_status", "premium").execute().data or [])
-    trial_users = len(supabase.table("users").select("id").eq("subscription_status", "free_trial").execute().data or [])
-    pending_payments = len(supabase.table("payment_receipts").select("id").eq("status", "pending").execute().data or [])
-    total_questions = len(supabase.table("questions").select("id").execute().data or [])
-    
-    return {
-        "users": {
-            "total": total_users,
-            "premium": premium_users,
-            "trial": trial_users,
-            "expired": total_users - premium_users - trial_users
-        },
-        "content": {"total_questions": total_questions},
-        "pending_payments": pending_payments
-    }
-
-@api_router.get("/admin/users")
-async def admin_get_all_users(request: Request):
-    """Get all users"""
-    await verify_admin(request)
-    
-    result = supabase.table("users").select("*").order("created_at", desc=True).execute()
-    return result.data or []
-
-@api_router.get("/admin/users/{user_id}")
-async def admin_get_user_details(user_id: str, request: Request):
-    """Get detailed user info"""
-    await verify_admin(request)
-    
-    result = supabase.table("users").select("*").eq("user_id", user_id).execute()
-    if not result.data:
-        raise HTTPException(status_code=404, detail="User not found")
-    
-    user = result.data[0]
-    
-    stats = supabase.table("user_stats").select("*").eq("user_id", user_id).execute()
-    user["stats"] = stats.data[0] if stats.data else None
-    
-    receipts = supabase.table("payment_receipts").select("*").eq("user_id", user_id).execute()
-    user["payment_receipts"] = receipts.data or []
-    
-    return user
-
-@api_router.post("/admin/users/{user_id}/set-premium")
-async def admin_set_user_premium(user_id: str, request: Request):
-    """Set user to premium status"""
-    admin_user = await verify_admin(request)
-    
-    result = supabase.table("users").select("email").eq("user_id", user_id).execute()
-    if not result.data:
-        raise HTTPException(status_code=404, detail="User not found")
-    
-    now = datetime.now(timezone.utc).isoformat()
-    supabase.table("users").update({
-        "subscription_status": SubscriptionStatus.PREMIUM,
-        "premium_activated_at": now,
-        "premium_activated_by": admin_user.get("email")
-    }).eq("user_id", user_id).execute()
-    
-    return {"success": True, "message": f"User {result.data[0]['email']} is now premium"}
-
-@api_router.post("/admin/users/{user_id}/revoke-premium")
-async def admin_revoke_user_premium(user_id: str, request: Request):
-    """Revoke user premium status"""
-    await verify_admin(request)
-    
-    result = supabase.table("users").select("email").eq("user_id", user_id).execute()
-    if not result.data:
-        raise HTTPException(status_code=404, detail="User not found")
-    
-    supabase.table("users").update({
-        "subscription_status": SubscriptionStatus.TRIAL_EXPIRED
-    }).eq("user_id", user_id).execute()
-    
-    return {"success": True, "message": f"Premium revoked for {result.data[0]['email']}"}
-
-@api_router.delete("/admin/users/{user_id}")
-async def admin_delete_user(user_id: str, request: Request):
-    """Delete a user and all their data"""
-    await verify_admin(request)
-    
-    result = supabase.table("users").select("email").eq("user_id", user_id).execute()
-    if not result.data:
-        raise HTTPException(status_code=404, detail="User not found")
-    
-    email = result.data[0]["email"]
-    
-    supabase.table("users").delete().eq("user_id", user_id).execute()
-    supabase.table("user_stats").delete().eq("user_id", user_id).execute()
-    supabase.table("user_sessions").delete().eq("user_id", user_id).execute()
-    supabase.table("flashcard_progress").delete().eq("user_id", user_id).execute()
-    supabase.table("mock_tests").delete().eq("user_id", user_id).execute()
-    supabase.table("quizzes").delete().eq("user_id", user_id).execute()
-    supabase.table("payment_receipts").delete().eq("user_id", user_id).execute()
-    
-    return {"success": True, "message": f"User {email} and all data deleted"}
-
-# ==================== ADMIN CMS ENDPOINTS ====================
-
-@api_router.get("/admin/questions")
-async def admin_get_questions(request: Request, subject_id: Optional[str] = None, limit: int = 100):
-    """Get all questions for admin"""
-    await verify_admin(request)
-    
-    query = supabase.table("questions").select("*")
-    if subject_id:
-        query = query.eq("subject_id", subject_id)
-    
-    result = query.limit(limit).execute()
-    return result.data or []
-
-@api_router.get("/admin/questions/count")
-async def admin_get_questions_count(request: Request):
-    """Get question count per subject"""
-    await verify_admin(request)
-    
-    counts = {}
-    for subj in SUBJECTS_DATA:
-        result = supabase.table("questions").select("id").eq("subject_id", subj["id"]).execute()
-        counts[subj["id"]] = {"name": subj["name"], "count": len(result.data or [])}
-    
-    total_result = supabase.table("questions").select("id").execute()
-    return {"subjects": counts, "total": len(total_result.data or [])}
-
-@api_router.post("/admin/questions/add")
-async def admin_add_question(request: Request, question_data: QuestionInput):
-    """Add a single question"""
-    admin_user = await verify_admin(request)
-    
-    if question_data.subject_id not in [s["id"] for s in SUBJECTS_DATA]:
-        raise HTTPException(status_code=400, detail="Invalid subject_id")
-    
-    if question_data.correct_answer < 0 or question_data.correct_answer >= len(question_data.options):
-        raise HTTPException(status_code=400, detail="Invalid correct_answer")
-    
-    question_id = str(uuid.uuid4())
-    question_doc = {
-        "id": question_id,
-        "subject_id": question_data.subject_id,
-        "subtopic": question_data.subtopic,
-        "question_text": question_data.question,
-        "options": question_data.options,
-        "correct_answer": question_data.correct_answer,
-        "explanation": question_data.explanation,
-        "difficulty": question_data.difficulty,
-        "created_by": admin_user.get("email"),
-        "created_at": datetime.now(timezone.utc).isoformat()
-    }
-    
-    supabase.table("questions").insert(question_doc).execute()
-    return {"success": True, "question_id": question_id}
-
-@api_router.post("/admin/questions/bulk")
-async def admin_bulk_add_questions(request: Request, data: BulkQuestionsInput):
-    """Add multiple questions at once"""
-    admin_user = await verify_admin(request)
-    
-    valid_subject_ids = [s["id"] for s in SUBJECTS_DATA]
-    added = 0
-    errors = []
-    
-    for idx, q in enumerate(data.questions):
-        try:
-            if q.subject_id not in valid_subject_ids:
-                errors.append(f"Question {idx}: Invalid subject_id")
-                continue
-            
-            if q.correct_answer < 0 or q.correct_answer >= len(q.options):
-                errors.append(f"Question {idx}: Invalid correct_answer")
-                continue
-            
-            question_id = str(uuid.uuid4())
-            question_doc = {
-                "id": question_id,
-                "subject_id": q.subject_id,
-                "subtopic": q.subtopic,
-                "question_text": q.question,
-                "options": q.options,
-                "correct_answer": q.correct_answer,
-                "explanation": q.explanation,
-                "difficulty": q.difficulty,
-                "created_by": admin_user.get("email"),
-                "created_at": datetime.now(timezone.utc).isoformat()
-            }
-            
-            supabase.table("questions").insert(question_doc).execute()
-            added += 1
-        except Exception as e:
-            errors.append(f"Question {idx}: {str(e)}")
-    
-    return {"success": True, "added": added, "total_submitted": len(data.questions), "errors": errors if errors else None}
-
-@api_router.delete("/admin/questions/{question_id}")
-async def admin_delete_question(question_id: str, request: Request):
-    """Delete a question"""
-    await verify_admin(request)
-    
-    result = supabase.table("questions").delete().eq("id", question_id).execute()
-    return {"success": True, "message": "Question deleted"}
-
-@api_router.get("/admin/subjects")
-async def admin_get_subjects(request: Request):
-    """Get all subjects with question counts"""
-    await verify_admin(request)
-    
-    subjects_with_counts = []
-    for subj in SUBJECTS_DATA:
-        result = supabase.table("questions").select("id").eq("subject_id", subj["id"]).execute()
-        subjects_with_counts.append({**subj, "question_count": len(result.data or [])})
-    
-    return subjects_with_counts
-
-@api_router.get("/admin/mock-test-sets")
-async def admin_get_mock_test_sets(request: Request):
-    """Get all mock test sets"""
-    await verify_admin(request)
-    
-    result = supabase.table("mock_test_sets").select("*").execute()
-    return result.data or []
-
-@api_router.post("/admin/mock-test-sets/import-text")
-async def admin_import_mock_test_from_text(request: Request):
-    """Import mock test from text format"""
-    admin_user = await verify_admin(request)
-    
-    body = await request.json()
-    text_content = body.get("content", "")
-    test_name = body.get("test_name", f"Mock Test {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-    subject_id = body.get("subject_id", "geo-env")
-    
-    if not text_content.strip():
-        raise HTTPException(status_code=400, detail="No content provided")
-    
-    import re
-    questions = []
-    question_blocks = re.split(r'\n\s*\n+|\n(?=\d+[\.\)]\s)', text_content.strip())
-    question_blocks = [b.strip() for b in question_blocks if b.strip()]
-    
-    for idx, block in enumerate(question_blocks):
-        try:
-            lines = [l.strip() for l in block.split('\n') if l.strip()]
-            if len(lines) < 5:
-                continue
-            
-            question_text = re.sub(r'^\d+[\.\)]\s*', '', lines[0])
-            options = []
-            answer_idx = 0
-            explanation = ""
-            
-            for line in lines[1:]:
-                option_match = re.match(r'^[A-Da-d][\.\)]\s*(.+)', line)
-                if option_match:
-                    options.append(option_match.group(1))
-                elif line.lower().startswith(('answer:', 'ans:', 'correct:')):
-                    answer_text = re.sub(r'^(answer|ans|correct)[:\s]+', '', line, flags=re.IGNORECASE).strip()
-                    answer_map = {'a': 0, 'b': 1, 'c': 2, 'd': 3, 'A': 0, 'B': 1, 'C': 2, 'D': 3}
-                    if answer_text in answer_map:
-                        answer_idx = answer_map[answer_text]
-                elif line.lower().startswith(('explanation:', 'exp:')):
-                    explanation = re.sub(r'^(explanation|exp)[:\s]+', '', line, flags=re.IGNORECASE).strip()
-            
-            if len(options) >= 4 and question_text:
-                questions.append({
-                    "question": question_text,
-                    "options": options[:4],
-                    "correct_answer": min(answer_idx, len(options) - 1),
-                    "explanation": explanation,
-                    "subject_id": subject_id,
-                    "subtopic": test_name,
-                    "difficulty": "medium"
-                })
-        except Exception:
-            continue
-    
-    if not questions:
-        raise HTTPException(status_code=400, detail="No valid questions found")
-    
-    test_set_id = str(uuid.uuid4())
-    question_ids = []
-    
-    for q in questions:
-        question_id = str(uuid.uuid4())
-        question_doc = {
-            "id": question_id,
-            "subject_id": q["subject_id"],
-            "subtopic": q["subtopic"],
-            "question_text": q["question"],
-            "options": q["options"],
-            "correct_answer": q["correct_answer"],
-            "explanation": q["explanation"],
-            "difficulty": q["difficulty"],
-            "mock_test_set_id": test_set_id,
-            "created_by": admin_user.get("email"),
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-        supabase.table("questions").insert(question_doc).execute()
-        question_ids.append(question_id)
-    
-    test_set_doc = {
-        "id": test_set_id,
-        "name": test_name,
-        "subject_id": subject_id,
-        "question_ids": question_ids,
-        "question_count": len(question_ids),
-        "created_by": admin_user.get("email"),
-        "created_at": datetime.now(timezone.utc).isoformat()
-    }
-    
-    supabase.table("mock_test_sets").insert(test_set_doc).execute()
-    
-    return {"success": True, "test_set_id": test_set_id, "test_name": test_name, "questions_added": len(question_ids)}
-
-@api_router.delete("/admin/mock-test-sets/{test_set_id}")
-async def admin_delete_mock_test_set(test_set_id: str, request: Request):
-    """Delete a mock test set"""
-    await verify_admin(request)
-    
-    supabase.table("questions").delete().eq("mock_test_set_id", test_set_id).execute()
-    supabase.table("mock_test_sets").delete().eq("id", test_set_id).execute()
-    
-    return {"success": True, "message": "Mock test set deleted"}
 
 # ==================== SUBJECTS & QUESTIONS ENDPOINTS ====================
 
 @api_router.get("/subjects")
 async def get_subjects():
     """Get all subjects"""
-    result = supabase.table("subjects").select("*").execute()
-    existing_ids = [s["id"] for s in (result.data or [])]
-    
-    # Check for any new subjects in SUBJECTS_DATA that aren't in the database
-    for subj in SUBJECTS_DATA:
-        if subj["id"] not in existing_ids:
-            try:
-                supabase.table("subjects").insert(subj).execute()
-                logger.info(f"Added new subject: {subj['name']}")
-            except Exception as e:
-                logger.warning(f"Failed to add subject {subj['id']}: {e}")
-    
-    # Re-fetch to get all subjects including newly added
-    result = supabase.table("subjects").select("*").execute()
-    if not result.data:
-        # Initialize all subjects if empty
+    subjects = await db.subjects.find().to_list(100)
+    if not subjects:
+        # Initialize subjects
         for subj in SUBJECTS_DATA:
-            try:
-                supabase.table("subjects").insert(subj).execute()
-            except Exception:
-                pass
+            await db.subjects.insert_one(subj.copy())
         return SUBJECTS_DATA
-    return result.data
+    
+    for s in subjects:
+        s.pop("_id", None)
+    return subjects
 
 @api_router.get("/subjects/{subject_id}")
 async def get_subject(subject_id: str):
     """Get subject by ID"""
-    result = supabase.table("subjects").select("*").eq("id", subject_id).execute()
-    if not result.data:
+    subject = await db.subjects.find_one({"id": subject_id})
+    if not subject:
         raise HTTPException(status_code=404, detail="Subject not found")
-    return result.data[0]
+    subject.pop("_id", None)
+    return subject
 
 @api_router.get("/questions")
 async def get_questions(subject_id: Optional[str] = None, limit: int = 50):
     """Get questions"""
-    query = supabase.table("questions").select("*")
+    query = {}
     if subject_id:
-        query = query.eq("subject_id", subject_id)
+        query["subject_id"] = subject_id
     
-    result = query.limit(limit).execute()
-    return result.data or []
+    questions = await db.questions.find(query).limit(limit).to_list(limit)
+    for q in questions:
+        q.pop("_id", None)
+    return questions
 
 @api_router.get("/questions/{question_id}")
 async def get_question(question_id: str):
     """Get question by ID"""
-    result = supabase.table("questions").select("*").eq("id", question_id).execute()
-    if not result.data:
+    question = await db.questions.find_one({"id": question_id})
+    if not question:
         raise HTTPException(status_code=404, detail="Question not found")
-    return result.data[0]
+    question.pop("_id", None)
+    return question
 
 @api_router.post("/init-questions")
 async def init_questions():
     """Initialize sample questions"""
-    result = supabase.table("questions").select("id").limit(1).execute()
-    if result.data:
-        total = len(supabase.table("questions").select("id").execute().data or [])
-        return {"message": f"Questions already exist: {total}"}
+    count = await db.questions.count_documents({})
+    if count > 0:
+        return {"message": f"Questions already exist: {count}"}
     
     for q in SAMPLE_QUESTIONS:
         question_doc = {
@@ -1133,7 +561,7 @@ async def init_questions():
             "difficulty": q["difficulty"],
             "created_at": datetime.now(timezone.utc).isoformat()
         }
-        supabase.table("questions").insert(question_doc).execute()
+        await db.questions.insert_one(question_doc)
     
     return {"message": f"Initialized {len(SAMPLE_QUESTIONS)} questions"}
 
@@ -1144,25 +572,24 @@ async def get_due_flashcards(user_id: str, subject_id: Optional[str] = None, lim
     """Get flashcards due for review"""
     now = datetime.utcnow().isoformat()
     
-    query = supabase.table("flashcard_progress").select("*").eq("user_id", user_id).lte("next_review", now)
+    query = {"user_id": user_id, "next_review": {"$lte": now}}
     if subject_id:
-        query = query.eq("subject_id", subject_id)
+        query["subject_id"] = subject_id
     
-    due_result = query.limit(limit).execute()
-    due_cards = due_result.data or []
+    due_cards = await db.flashcard_progress.find(query).limit(limit).to_list(limit)
     
     if not due_cards:
         # Get existing question IDs for this user
-        existing_result = supabase.table("flashcard_progress").select("question_id").eq("user_id", user_id).execute()
-        existing_ids = [r["question_id"] for r in (existing_result.data or [])]
+        existing_progress = await db.flashcard_progress.find({"user_id": user_id}).to_list(1000)
+        existing_ids = [p["question_id"] for p in existing_progress]
         
         # Get new questions
-        q_query = supabase.table("questions").select("*")
+        q_query = {}
         if subject_id:
-            q_query = q_query.eq("subject_id", subject_id)
+            q_query["subject_id"] = subject_id
         
-        new_questions_result = q_query.limit(limit).execute()
-        new_questions = [q for q in (new_questions_result.data or []) if q["id"] not in existing_ids][:limit]
+        new_questions = await db.questions.find(q_query).limit(limit).to_list(limit)
+        new_questions = [q for q in new_questions if q["id"] not in existing_ids][:limit]
         
         for q in new_questions:
             progress = {
@@ -1178,32 +605,37 @@ async def get_due_flashcards(user_id: str, subject_id: Optional[str] = None, lim
                 "times_reviewed": 0,
                 "correct_count": 0
             }
-            supabase.table("flashcard_progress").insert(progress).execute()
+            await db.flashcard_progress.insert_one(progress)
             due_cards.append(progress)
     
     result = []
     for card in due_cards:
-        q_result = supabase.table("questions").select("*").eq("id", card["question_id"]).execute()
-        if q_result.data:
-            result.append({**card, "question": q_result.data[0]})
+        card.pop("_id", None)
+        question = await db.questions.find_one({"id": card["question_id"]})
+        if question:
+            question.pop("_id", None)
+            result.append({**card, "question": question})
     
     return result
 
 @api_router.post("/flashcards/review")
 async def review_flashcard(review: ReviewInput):
     """Process a flashcard review using SM-2 algorithm"""
-    result = supabase.table("flashcard_progress").select("*").eq("user_id", review.user_id).eq("question_id", review.question_id).execute()
+    progress = await db.flashcard_progress.find_one({
+        "user_id": review.user_id,
+        "question_id": review.question_id
+    })
     
-    if not result.data:
-        q_result = supabase.table("questions").select("*").eq("id", review.question_id).execute()
-        if not q_result.data:
+    if not progress:
+        question = await db.questions.find_one({"id": review.question_id})
+        if not question:
             raise HTTPException(status_code=404, detail="Question not found")
         
         progress = {
             "id": str(uuid.uuid4()),
             "user_id": review.user_id,
             "question_id": review.question_id,
-            "subject_id": q_result.data[0]["subject_id"],
+            "subject_id": question["subject_id"],
             "ease_factor": 2.5,
             "interval": 1,
             "repetitions": 0,
@@ -1212,9 +644,7 @@ async def review_flashcard(review: ReviewInput):
             "times_reviewed": 0,
             "correct_count": 0
         }
-        supabase.table("flashcard_progress").insert(progress).execute()
-    else:
-        progress = result.data[0]
+        await db.flashcard_progress.insert_one(progress)
     
     # SM-2 Algorithm
     quality = review.quality
@@ -1239,26 +669,24 @@ async def review_flashcard(review: ReviewInput):
     
     next_review = (datetime.utcnow() + timedelta(days=interval)).isoformat()
     
-    update_data = {
-        "ease_factor": ease_factor,
-        "interval": interval,
-        "repetitions": repetitions,
-        "next_review": next_review,
-        "last_reviewed": datetime.utcnow().isoformat(),
-        "times_reviewed": progress["times_reviewed"] + 1,
-        "correct_count": progress["correct_count"] + (1 if quality >= 3 else 0)
-    }
-    
-    supabase.table("flashcard_progress").update(update_data).eq("id", progress["id"]).execute()
+    await db.flashcard_progress.update_one(
+        {"id": progress["id"]},
+        {"$set": {
+            "ease_factor": ease_factor,
+            "interval": interval,
+            "repetitions": repetitions,
+            "next_review": next_review,
+            "last_reviewed": datetime.utcnow().isoformat(),
+            "times_reviewed": progress["times_reviewed"] + 1,
+            "correct_count": progress["correct_count"] + (1 if quality >= 3 else 0)
+        }}
+    )
     
     # Update user stats
-    stats_result = supabase.table("user_stats").select("*").eq("user_id", review.user_id).execute()
-    if stats_result.data:
-        stats = stats_result.data[0]
-        supabase.table("user_stats").update({
-            "total_cards_reviewed": stats["total_cards_reviewed"] + 1,
-            "last_study_date": datetime.utcnow().isoformat()
-        }).eq("user_id", review.user_id).execute()
+    await db.user_stats.update_one(
+        {"user_id": review.user_id},
+        {"$inc": {"total_cards_reviewed": 1}, "$set": {"last_study_date": datetime.utcnow().isoformat()}}
+    )
     
     return {"success": True, "next_review": next_review, "interval": interval}
 
@@ -1271,8 +699,7 @@ async def start_mock_test(user_id: str, test_number: int):
     all_questions = []
     for subj in SUBJECTS_DATA:
         count = int((subj["marks"] / 100) * 50)
-        result = supabase.table("questions").select("id").eq("subject_id", subj["id"]).execute()
-        subj_questions = result.data or []
+        subj_questions = await db.questions.find({"subject_id": subj["id"]}).to_list(count * 2)
         random.shuffle(subj_questions)
         all_questions.extend([q["id"] for q in subj_questions[:count]])
     
@@ -1294,14 +721,15 @@ async def start_mock_test(user_id: str, test_number: int):
         "completed_at": None
     }
     
-    supabase.table("mock_tests").insert(test).execute()
+    await db.mock_tests.insert_one(test)
     
     # Fetch full question data
     full_questions = []
     for q_id in questions:
-        q_result = supabase.table("questions").select("*").eq("id", q_id).execute()
-        if q_result.data:
-            full_questions.append(q_result.data[0])
+        q = await db.questions.find_one({"id": q_id})
+        if q:
+            q.pop("_id", None)
+            full_questions.append(q)
     
     return {"test_id": test_id, "questions": full_questions, "total_time": 45 * 60}
 
@@ -1312,19 +740,16 @@ async def submit_mock_test(test_id: str, request: Request):
     answers = body.get("answers", {})
     time_taken = body.get("time_taken", 0)
     
-    result = supabase.table("mock_tests").select("*").eq("id", test_id).execute()
-    if not result.data:
+    test = await db.mock_tests.find_one({"id": test_id})
+    if not test:
         raise HTTPException(status_code=404, detail="Test not found")
-    
-    test = result.data[0]
     
     # Calculate score
     score = 0
     results = []
     for q_id in test["questions"]:
-        q_result = supabase.table("questions").select("*").eq("id", q_id).execute()
-        if q_result.data:
-            question = q_result.data[0]
+        question = await db.questions.find_one({"id": q_id})
+        if question:
             user_answer = answers.get(q_id)
             is_correct = user_answer == question["correct_answer"]
             if is_correct:
@@ -1337,38 +762,44 @@ async def submit_mock_test(test_id: str, request: Request):
                 "explanation": question.get("explanation", "")
             })
     
-    supabase.table("mock_tests").update({
-        "answers": answers,
-        "score": score,
-        "time_taken": time_taken,
-        "completed": True,
-        "completed_at": datetime.utcnow().isoformat()
-    }).eq("id", test_id).execute()
+    await db.mock_tests.update_one(
+        {"id": test_id},
+        {"$set": {
+            "answers": answers,
+            "score": score,
+            "time_taken": time_taken,
+            "completed": True,
+            "completed_at": datetime.utcnow().isoformat()
+        }}
+    )
     
     # Update user stats
-    stats_result = supabase.table("user_stats").select("*").eq("user_id", test["user_id"]).execute()
-    if stats_result.data:
-        supabase.table("user_stats").update({
-            "mock_tests_completed": stats_result.data[0]["mock_tests_completed"] + 1
-        }).eq("user_id", test["user_id"]).execute()
+    await db.user_stats.update_one(
+        {"user_id": test["user_id"]},
+        {"$inc": {"mock_tests_completed": 1}}
+    )
     
     return {"score": score, "total": len(test["questions"]) * 2, "results": results}
 
 @api_router.get("/mock-test/history/{user_id}")
 async def get_mock_test_history(user_id: str):
     """Get mock test history"""
-    result = supabase.table("mock_tests").select("*").eq("user_id", user_id).eq("completed", True).order("completed_at", desc=True).execute()
-    return result.data or []
+    tests = await db.mock_tests.find(
+        {"user_id": user_id, "completed": True}
+    ).sort("completed_at", -1).to_list(50)
+    
+    for t in tests:
+        t.pop("_id", None)
+    return tests
 
 # ==================== QUIZ ENDPOINTS ====================
 
 @api_router.post("/quiz/start")
 async def start_quiz(user_id: str, quiz_number: int):
     """Start a quick quiz"""
-    result = supabase.table("questions").select("id").execute()
-    all_questions = [q["id"] for q in (result.data or [])]
+    all_questions = await db.questions.find().to_list(100)
     random.shuffle(all_questions)
-    questions = all_questions[:20]
+    questions = [q["id"] for q in all_questions[:20]]
     
     quiz_id = str(uuid.uuid4())
     quiz = {
@@ -1383,39 +814,38 @@ async def start_quiz(user_id: str, quiz_number: int):
         "started_at": datetime.utcnow().isoformat()
     }
     
-    supabase.table("quizzes").insert(quiz).execute()
+    await db.quizzes.insert_one(quiz)
     
     full_questions = []
     for q_id in questions:
-        q_result = supabase.table("questions").select("*").eq("id", q_id).execute()
-        if q_result.data:
-            full_questions.append(q_result.data[0])
+        q = await db.questions.find_one({"id": q_id})
+        if q:
+            q.pop("_id", None)
+            full_questions.append(q)
     
     return {"quiz_id": quiz_id, "questions": full_questions}
 
 @api_router.post("/quiz/answer")
 async def answer_quiz_question(quiz_id: str, question_id: str, answer: int):
     """Answer a quiz question with instant feedback"""
-    result = supabase.table("quizzes").select("*").eq("id", quiz_id).execute()
-    if not result.data:
+    quiz = await db.quizzes.find_one({"id": quiz_id})
+    if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
     
-    q_result = supabase.table("questions").select("*").eq("id", question_id).execute()
-    if not q_result.data:
+    question = await db.questions.find_one({"id": question_id})
+    if not question:
         raise HTTPException(status_code=404, detail="Question not found")
     
-    question = q_result.data[0]
     is_correct = answer == question["correct_answer"]
     
-    quiz = result.data[0]
     answers = quiz.get("answers", {})
     answers[question_id] = answer
     correct_count = quiz["correct_count"] + (1 if is_correct else 0)
     
-    supabase.table("quizzes").update({
-        "answers": answers,
-        "correct_count": correct_count
-    }).eq("id", quiz_id).execute()
+    await db.quizzes.update_one(
+        {"id": quiz_id},
+        {"$set": {"answers": answers, "correct_count": correct_count}}
+    )
     
     return {
         "is_correct": is_correct,
@@ -1426,18 +856,16 @@ async def answer_quiz_question(quiz_id: str, question_id: str, answer: int):
 @api_router.post("/quiz/complete")
 async def complete_quiz(quiz_id: str):
     """Complete a quiz session"""
-    result = supabase.table("quizzes").select("*").eq("id", quiz_id).execute()
-    if not result.data:
+    quiz = await db.quizzes.find_one({"id": quiz_id})
+    if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
     
-    quiz = result.data[0]
-    supabase.table("quizzes").update({"completed": True}).eq("id", quiz_id).execute()
+    await db.quizzes.update_one({"id": quiz_id}, {"$set": {"completed": True}})
     
-    stats_result = supabase.table("user_stats").select("*").eq("user_id", quiz["user_id"]).execute()
-    if stats_result.data:
-        supabase.table("user_stats").update({
-            "quizzes_completed": stats_result.data[0]["quizzes_completed"] + 1
-        }).eq("user_id", quiz["user_id"]).execute()
+    await db.user_stats.update_one(
+        {"user_id": quiz["user_id"]},
+        {"$inc": {"quizzes_completed": 1}}
+    )
     
     return {"success": True, "correct_count": quiz["correct_count"], "total": quiz["total_questions"]}
 
@@ -1446,14 +874,12 @@ async def complete_quiz(quiz_id: str):
 @api_router.get("/stats/{user_id}")
 async def get_user_stats(user_id: str):
     """Get user statistics"""
-    result = supabase.table("user_stats").select("*").eq("user_id", user_id).execute()
+    stats = await db.user_stats.find_one({"user_id": user_id})
     
-    if not result.data:
-        # Check if user exists first
-        user_exists = supabase.table("users").select("user_id").eq("user_id", user_id).execute()
-        
-        if not user_exists.data:
-            # Return empty stats without inserting (user doesn't exist yet)
+    if not stats:
+        # Check if user exists
+        user = await db.users.find_one({"user_id": user_id})
+        if not user:
             return {
                 "user_id": user_id,
                 "total_cards_reviewed": 0,
@@ -1467,7 +893,6 @@ async def get_user_stats(user_id: str):
                 "subject_progress": {}
             }
         
-        # User exists, create stats
         stats = {
             "id": str(uuid.uuid4()),
             "user_id": user_id,
@@ -1481,25 +906,16 @@ async def get_user_stats(user_id: str):
             "total_study_time": 0,
             "subject_progress": {}
         }
-        try:
-            supabase.table("user_stats").insert(stats).execute()
-        except Exception as e:
-            logger.warning(f"Failed to insert user stats: {e}")
-        return stats
+        await db.user_stats.insert_one(stats)
     
-    stats = result.data[0]
+    stats.pop("_id", None)
     
     # Calculate subject progress
     subject_progress = {}
     for subj in SUBJECTS_DATA:
-        total_result = supabase.table("questions").select("id").eq("subject_id", subj["id"]).execute()
-        total = len(total_result.data or [])
-        
-        reviewed_result = supabase.table("flashcard_progress").select("id").eq("user_id", user_id).eq("subject_id", subj["id"]).execute()
-        reviewed = len(reviewed_result.data or [])
-        
-        mastered_result = supabase.table("flashcard_progress").select("id").eq("user_id", user_id).eq("subject_id", subj["id"]).gte("repetitions", 3).execute()
-        mastered = len(mastered_result.data or [])
+        total = await db.questions.count_documents({"subject_id": subj["id"]})
+        reviewed = await db.flashcard_progress.count_documents({"user_id": user_id, "subject_id": subj["id"]})
+        mastered = await db.flashcard_progress.count_documents({"user_id": user_id, "subject_id": subj["id"], "repetitions": {"$gte": 3}})
         
         subject_progress[subj["id"]] = {
             "total": total,
@@ -1517,13 +933,11 @@ async def get_detailed_stats(user_id: str):
     stats = await get_user_stats(user_id)
     
     # Calculate mock test average
-    mock_result = supabase.table("mock_tests").select("score").eq("user_id", user_id).eq("completed", True).execute()
-    mock_tests = mock_result.data or []
+    mock_tests = await db.mock_tests.find({"user_id": user_id, "completed": True}).to_list(100)
     avg_score = sum(t["score"] for t in mock_tests) / len(mock_tests) if mock_tests else 0
     
     # Calculate quiz accuracy
-    quiz_result = supabase.table("quizzes").select("correct_count, total_questions").eq("user_id", user_id).eq("completed", True).execute()
-    quizzes = quiz_result.data or []
+    quizzes = await db.quizzes.find({"user_id": user_id, "completed": True}).to_list(100)
     total_correct = sum(q["correct_count"] for q in quizzes)
     total_questions = sum(q["total_questions"] for q in quizzes)
     quiz_accuracy = (total_correct / total_questions * 100) if total_questions > 0 else 0
