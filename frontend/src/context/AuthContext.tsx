@@ -7,8 +7,8 @@ import { router } from 'expo-router';
 
 const API_BASE = process.env.EXPO_PUBLIC_BACKEND_URL || '';
 
-// Emergent OAuth URL
-const OAUTH_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/google";
+// Emergent OAuth URL - CORRECT URL
+const OAUTH_URL = "https://auth.emergentagent.com/";
 
 interface User {
   user_id: string;
