@@ -108,11 +108,22 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const handleOAuthCallback = async (url: string) => {
     try {
-      const parsedUrl = Linking.parse(url);
-      const sessionId = parsedUrl.queryParams?.session_id as string;
+      // Try to extract session_id from hash (#session_id=...) or query (?session_id=...)
+      let sessionId: string | null = null;
+      
+      // Check hash first (Emergent Auth uses hash)
+      if (url.includes('#session_id=')) {
+        const hashParams = new URLSearchParams(url.split('#')[1]);
+        sessionId = hashParams.get('session_id');
+      } 
+      // Check query params as fallback
+      else if (url.includes('?')) {
+        const parsedUrl = Linking.parse(url);
+        sessionId = parsedUrl.queryParams?.session_id as string;
+      }
       
       if (sessionId) {
-        console.log('Exchanging session_id for token...');
+        console.log('Found session_id, exchanging for token...');
         const response = await axios.post(`${API_BASE}/api/auth/session`, {
           session_id: sessionId
         });
@@ -122,6 +133,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           setSessionToken(response.data.session_token);
           await AsyncStorage.setItem('session_token', response.data.session_token);
           console.log('Login successful!');
+          
+          // Clean URL fragment on web
+          if (Platform.OS === 'web' && typeof window !== 'undefined') {
+            window.history.replaceState({}, document.title, window.location.pathname);
+          }
         }
       }
     } catch (error) {
