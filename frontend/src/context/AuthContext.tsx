@@ -60,13 +60,23 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     const subscription = Linking.addEventListener('url', handleUrl);
 
-    // Check if app was opened with a URL
+    // Check if app was opened with a URL (for mobile)
     Linking.getInitialURL().then((url) => {
       if (url) {
         console.log('Initial URL:', url);
         handleOAuthCallback(url);
       }
     });
+
+    // For web, check URL parameters on mount
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const sessionId = urlParams.get('session_id');
+      if (sessionId) {
+        console.log('Found session_id in URL:', sessionId);
+        handleOAuthCallback(window.location.href);
+      }
+    }
 
     return () => {
       subscription.remove();
