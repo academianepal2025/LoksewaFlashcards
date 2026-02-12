@@ -45,7 +45,7 @@ export default function LoginScreen() {
           />
           <Text style={styles.appName}>LokSewa Flashcards</Text>
           <Text style={styles.tagline}>
-            Master GK for LokSewa{'\n'}anywhere at anytime
+            Master GK for LokSewa{'\n'}Anytime and Anywhere
           </Text>
         </View>
 
@@ -106,9 +106,9 @@ export default function LoginScreen() {
         {/* Footer */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>
-            Specially Designed For GK section of PSC Exams
+            Specially Designed For GK section of Pre-Qualification Exams.
           </Text>
-          <Text style={styles.subjectCount}>110 Marks • 10 Subjects</Text>
+          <Text style={styles.subjectCount}>100 Marks • 10 Subjects</Text>
         </View>
       </View>
     </SafeAreaView>
