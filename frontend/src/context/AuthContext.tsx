@@ -68,12 +68,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
     });
 
-    // For web, check URL parameters on mount
+    // For web, check URL parameters on mount (both hash and query)
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      const urlParams = new URLSearchParams(window.location.search);
-      const sessionId = urlParams.get('session_id');
-      if (sessionId) {
-        console.log('Found session_id in URL:', sessionId);
+      const hash = window.location.hash;
+      const search = window.location.search;
+      
+      // Check hash for session_id (Emergent returns #session_id=...)
+      if (hash && hash.includes('session_id')) {
+        console.log('Found session_id in hash:', hash);
+        handleOAuthCallback(window.location.href);
+      }
+      // Also check query params
+      else if (search && search.includes('session_id')) {
+        console.log('Found session_id in query:', search);
         handleOAuthCallback(window.location.href);
       }
     }
