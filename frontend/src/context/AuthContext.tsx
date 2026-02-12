@@ -121,10 +121,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const login = async () => {
     try {
-      const redirectUri = Linking.createURL('/');
+      let redirectUri: string;
+      
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        // For web, use the current origin with /login path
+        redirectUri = `${window.location.origin}/login`;
+      } else {
+        // For mobile, use Expo's linking
+        redirectUri = Linking.createURL('/');
+      }
+      
       const authUrl = `${OAUTH_URL}?redirect_uri=${encodeURIComponent(redirectUri)}`;
       
       console.log('Opening OAuth URL:', authUrl);
+      console.log('Redirect URI:', redirectUri);
       
       if (Platform.OS === 'web') {
         window.location.href = authUrl;
